@@ -1,4 +1,4 @@
-# Paints the space background and app icon. assets/astronaut.png is cut out from the supplied illustration.
+# Paints the space background and app icon. astronaut.png is cut out from the supplied illustration.
 import numpy as np, random
 from PIL import Image, ImageDraw, ImageFilter
 random.seed(7); rng=np.random.default_rng(7)
@@ -40,9 +40,9 @@ a=np.array(bg).astype(float)
 grain=rng.normal(0,9,(H,W))
 coarse=np.array(Image.fromarray((rng.random((H//6,W//6))*255).astype(np.uint8)).resize((W,H),Image.BICUBIC)).astype(float)-128
 a+=(grain+coarse*.12)[...,None]
-Image.fromarray(a.clip(0,255).astype(np.uint8)).save('assets/bg.jpg',quality=82)
+Image.fromarray(a.clip(0,255).astype(np.uint8)).save('app/src/main/res/drawable-nodpi/bg.jpg',quality=82)
 icon=bg.crop((0,500,500,1000)).resize((192,192))
-ast=Image.open('assets/astronaut.png');ast.thumbnail((180,180))
+ast=Image.open('app/src/main/res/drawable-nodpi/astronaut.png');ast.thumbnail((180,180))
 icon=icon.convert('RGBA');icon.alpha_composite(ast,((192-ast.width)//2,(192-ast.height)//2))
 m=Image.new('L',(192,192));ImageDraw.Draw(m).rounded_rectangle((0,0,191,191),44,fill=255);icon.putalpha(m)
-icon.save('res/drawable/icon.png')
+icon.save('app/src/main/res/drawable-nodpi/icon.png')

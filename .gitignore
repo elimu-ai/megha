@@ -30,3 +30,8 @@ replay_pid*
 build/
 *.apk
 debug.keystore
+
+# Gradle
+.gradle/
+local.properties
+!gradle/wrapper/gradle-wrapper.jar

@@ -1,0 +1,215 @@
+package ai.elimu.megha.ui
+
+import ai.elimu.megha.ProgressStore
+import ai.elimu.megha.audio.ClipPlayer
+import ai.elimu.megha.audio.MouthFrame
+import ai.elimu.megha.audio.loadMouthTracks
+import ai.elimu.megha.lesson.Consonant
+import ai.elimu.megha.lesson.Lesson
+import ai.elimu.megha.lesson.Step
+import ai.elimu.megha.lesson.Syllable
+import ai.elimu.megha.lesson.isUnlocked
+import ai.elimu.megha.lesson.starsFor
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+enum class Mood { SMILE, HAPPY, OH }
+
+/** One step on screen, with what the child has done in it so far. */
+class Turn(val step: Step, val progress: Float, val options: List<Syllable>) {
+    /** Blend: the two sounds are moving together. */
+    var merging by mutableStateOf(false)
+
+    /** Blend: the syllable has appeared. */
+    var merged by mutableStateOf(false)
+
+    /** Question: the choice tapped. */
+    var picked by mutableStateOf<Syllable?>(null)
+
+    /** Question: whether the answer was right, or null before answering. */
+    var correct by mutableStateOf<Boolean?>(null)
+
+    var consonantHeard = false
+    var vowelHeard = false
+}
+
+sealed interface Screen {
+    data object Home : Screen
+    data class Playing(val turn: Turn) : Screen
+    data class Finished(val level: Consonant, val stars: Int) : Screen
+}
+
+class GameViewModel(application: Application) : AndroidViewModel(application) {
+    private val store = ProgressStore(application)
+    private val player = ClipPlayer(application.assets, loadMouthTracks(application.assets))
+
+    var screen by mutableStateOf<Screen>(Screen.Home)
+        private set
+    var stars by mutableStateOf(store.stars())
+        private set
+    var mood by mutableStateOf(Mood.SMILE)
+        private set
+    var mouth by mutableStateOf<MouthFrame?>(null)
+        private set
+
+    private var lesson: Lesson? = null
+    private var audioJob: Job? = null
+    private var turnJob: Job? = null
+    private var paused = false
+
+    /** Plays clips in order, replacing whatever was playing. */
+    private fun play(vararg names: String): Job {
+        audioJob?.cancel()
+        mouth = null
+        return viewModelScope.launch {
+            if (paused) return@launch
+            for (name in names) {
+                player.play(name) { mouth = it }
+                delay(180)
+            }
+        }.also { audioJob = it }
+    }
+
+    fun pause() {
+        paused = true
+        audioJob?.cancel()
+    }
+
+    fun resume() {
+        paused = false
+    }
+
+    fun goHome() {
+        turnJob?.cancel()
+        audioJob?.cancel()
+        lesson = null
+        stars = store.stars()
+        mood = Mood.SMILE
+        screen = Screen.Home
+    }
+
+    fun sayHomeInstruction() {
+        play("p_home")
+    }
+
+    fun chooseLevel(level: Consonant) {
+        if (isUnlocked(level, stars)) {
+            lesson = Lesson(level, store.weakSyllables())
+            advance()
+        } else {
+            // Say the letter which has to be learned first
+            play(Consonant.entries[level.ordinal - 1].key)
+        }
+    }
+
+    fun advance() {
+        val lesson = lesson ?: return
+        turnJob?.cancel()
+        val step = lesson.next() ?: return finish(lesson)
+        val options = if (step is Step.Question) lesson.options(step.syllable) else emptyList()
+        val turn = Turn(step, lesson.progress, options)
+        mood = Mood.SMILE
+        screen = Screen.Playing(turn)
+        introduce(turn)
+    }
+
+    private fun introduce(turn: Turn) {
+        val syllable = turn.step.syllable
+        when (turn.step) {
+            is Step.Blend -> play("p_blend", syllable.consonant.key, syllable.vowel.key)
+            is Step.Listen -> play("p_listen", syllable.id)
+            is Step.Read -> play("p_read")
+        }
+    }
+
+    fun replay(turn: Turn) {
+        val syllable = turn.step.syllable
+        when (turn.step) {
+            is Step.Blend -> if (turn.merged) sayBlend(syllable) else introduce(turn)
+            is Step.Listen -> if (turn.correct == null) play(syllable.id)
+            is Step.Read -> play("p_read")
+        }
+    }
+
+    fun sayBlend(syllable: Syllable) {
+        play(syllable.consonant.key, syllable.vowel.key, syllable.id)
+    }
+
+    fun say(syllable: Syllable) {
+        play(syllable.id)
+    }
+
+    fun tapSound(turn: Turn, isConsonant: Boolean) {
+        if (turn.merging) return
+        val syllable = turn.step.syllable
+        play(if (isConsonant) syllable.consonant.key else syllable.vowel.key)
+        if (isConsonant) turn.consonantHeard = true else turn.vowelHeard = true
+        // Children who cannot drag yet can tap both sounds instead
+        if (turn.consonantHeard && turn.vowelHeard) {
+            turnJob?.cancel()
+            turnJob = viewModelScope.launch {
+                delay(1100)
+                merge(turn)
+            }
+        }
+    }
+
+    fun merge(turn: Turn) {
+        if (turn.merging) return
+        turn.merging = true
+        val syllable = turn.step.syllable
+        // Not cancelling the previous turnJob: it may be the one calling this
+        turnJob = viewModelScope.launch {
+            delay(300)
+            turn.merged = true
+            val audio = play(syllable.consonant.key, syllable.vowel.key, syllable.id, syllable.id)
+            audio.join()
+            if (!audio.isCancelled) mood = Mood.HAPPY
+        }
+    }
+
+    fun pick(turn: Turn, choice: Syllable) {
+        if (turn.correct != null) return
+        turn.picked = choice
+        play(choice.id)
+    }
+
+    fun answer(turn: Turn, choice: Syllable) {
+        val lesson = lesson ?: return
+        val question = turn.step as? Step.Question ?: return
+        if (turn.correct != null) return
+        val correct = choice == question.syllable
+        if (!question.isRetry) store.record(question.syllable, correct)
+        lesson.answer(question, correct)
+        turn.picked = choice
+        turn.correct = correct
+        if (!correct) mood = Mood.OH
+        turnJob = viewModelScope.launch {
+            if (correct) {
+                play(question.syllable.id).join()
+                mood = Mood.HAPPY
+                play(if (lesson.stepNumber % 3 == 0) "p_great" else "p_good").join()
+            } else {
+                play("p_again").join()
+            }
+            delay(400)
+            advance()
+        }
+    }
+
+    private fun finish(lesson: Lesson) {
+        val earned = starsFor(lesson.firstTryCorrect)
+        store.saveStars(lesson.level, earned)
+        this.lesson = null
+        mood = Mood.HAPPY
+        screen = Screen.Finished(lesson.level, earned)
+        play("p_great", "p_tell")
+    }
+}

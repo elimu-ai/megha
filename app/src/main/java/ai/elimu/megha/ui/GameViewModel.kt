@@ -122,6 +122,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun introduce(turn: Turn) {
         val syllable = turn.step.syllable
+        android.util.Log.d("meghacheck", syllable.id)
         when (turn.step) {
             is Step.Blend -> play("p_blend", syllable.consonant.key, syllable.vowel.key)
             is Step.Listen -> play("p_listen", syllable.id)
@@ -178,6 +179,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun pick(turn: Turn, choice: Syllable) {
         if (turn.correct != null) return
         turn.picked = choice
+        android.util.Log.d("meghapick", choice.id)
         play(choice.id)
     }
 

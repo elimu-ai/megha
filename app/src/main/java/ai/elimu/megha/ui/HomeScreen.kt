@@ -1,0 +1,54 @@
+package ai.elimu.megha.ui
+
+import ai.elimu.megha.lesson.Consonant
+import ai.elimu.megha.lesson.isUnlocked
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.unit.dp
+
+private val planetColors = listOf(0xFFF6A26B, 0xFF7FD0C4, 0xFFD7A8EE, 0xFFF59AB5, 0xFFA9C8F5).map(::Color)
+
+@Composable
+fun HomeScreen(viewModel: GameViewModel, heroHeight: androidx.compose.ui.unit.Dp) {
+    TopBar(onReplay = viewModel::sayHomeInstruction)
+    Astronaut(viewModel.mood, viewModel.mouth, heroHeight)
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Consonant.entries.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                row.forEach { level -> LevelButton(viewModel, level) }
+                // Keep the second row in the same columns as the first
+                repeat(3 - row.size) { Spacer(Modifier.size(96.dp)) }
+            }
+        }
+    }
+    Spacer(Modifier.size(1.dp))
+}
+
+@Composable
+private fun LevelButton(viewModel: GameViewModel, level: Consonant) {
+    val unlocked = isUnlocked(level, viewModel.stars)
+    val stars = viewModel.stars[level] ?: 0
+    RaisedButton(
+        onClick = { viewModel.chooseLevel(level) },
+        modifier = Modifier.size(96.dp),
+        description = if (unlocked) "Level ${level.letter}" else "Locked level",
+        shape = CircleShape,
+        fill = SolidColor(planetColors[level.ordinal]),
+        dimmed = if (unlocked) 1f else 0.45f,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            GameText(if (unlocked) level.letter else "🔒", 40)
+            GameText(if (stars > 0) "★".repeat(stars) else "☆☆☆", 15)
+        }
+    }
+}

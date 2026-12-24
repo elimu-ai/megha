@@ -9,23 +9,22 @@ An offline Android game for learning to read Hindi syllables by blending two sou
 
 ## Build
 
-Ubuntu 24.04:
+Kotlin and Jetpack Compose. Needs JDK 17 and the Android SDK (platform 36).
 
-    sudo apt-get install default-jdk aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
-    sh build.sh
+    ./gradlew build
 
-The APK is written to `build/megha-0.4.apk`, signed with a throwaway debug key. It is not for release.
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Regenerating assets
 
 Needs `espeak-ng`, `ffmpeg`, and Python with Pillow, NumPy and OpenCV.
 
-    python3 make_audio.py   # assets/audio/*.ogg
-    python3 make_mouth.py   # assets/mouth.js and assets/astronaut_nomouth.png (run after make_audio.py)
-    python3 make_art.py     # assets/bg.jpg and res/drawable/icon.png
+    python3 make_audio.py   # app/src/main/assets/audio/*.ogg
+    python3 make_mouth.py   # mouth timings and the mouthless astronaut (run after make_audio.py)
+    python3 make_art.py     # background and icon
 
 ## Before release
 
 - **Audio** is synthetic. Have a Hindi speaker check it, or replace it with recordings (same file names).
-- **Astronaut illustration** (`assets/astronaut*.png`, and the icon made from it): the source and license are not yet confirmed. Do not assume the MIT license covers it.
-- **Font** `assets/font.ttf` is Noto Sans Devanagari, under the SIL Open Font License (`assets/OFL.txt`).
+- **Astronaut illustration** (`app/src/main/res/drawable-nodpi/astronaut*.png`, and the icon made from it): the source and license are not yet confirmed. Do not assume the MIT license covers it.
+- **Font** `app/src/main/res/font/noto_sans_devanagari_bold.ttf` is Noto Sans Devanagari, under the SIL Open Font License (`app/src/main/assets/OFL.txt`).

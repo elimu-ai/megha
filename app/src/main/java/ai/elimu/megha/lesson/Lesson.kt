@@ -36,18 +36,24 @@ sealed interface Step {
  */
 class Lesson(
     val level: Consonant,
+    private val alphabet: Alphabet,
     weak: List<Syllable> = emptyList(),
     private val random: Random = Random.Default,
 ) {
     private val queue = ArrayDeque<Step>()
     private var started = 0
 
+    /** The syllables taught in this level. Weak ones are picked first. */
+    val syllables: List<Syllable> = alphabet.vowels
+        .map { Syllable(level, it) }
+        .sortedByDescending { it in weak }
+        .take(MAX_SYLLABLES)
+
     /** Number of check questions answered correctly on the first try. */
     var firstTryCorrect = 0
         private set
 
     init {
-        val syllables = Vowel.entries.map { Syllable(level, it) }
         syllables.forEachIndexed { index, syllable ->
             queue.add(Step.Blend(syllable))
             queue.add(Step.Listen(syllable))
@@ -76,10 +82,24 @@ class Lesson(
         }
     }
 
-    /** Three choices. The wrong ones share one sound with the answer, so both sounds must be read. */
+    /**
+     * Up to three choices. The wrong ones share one sound with the answer, so both sounds must be read.
+     * There is no other consonant to choose until a second one has been mastered.
+     */
     fun options(answer: Syllable): List<Syllable> {
-        val sameConsonant = Vowel.entries.filter { it != answer.vowel }.random(random)
-        val sameVowel = Consonant.entries.filter { it != answer.consonant }.random(random)
-        return listOf(answer, answer.copy(vowel = sameConsonant), answer.copy(consonant = sameVowel)).shuffled(random)
+        val otherVowel = alphabet.vowels.filter { it != answer.vowel }.random(random)
+        // Consonants which sound the same (e.g. श and ष) cannot be told apart by ear
+        val otherConsonant = alphabet.consonants
+            .filter { it.soundIpa != answer.consonant.soundIpa }
+            .randomOrNull(random)
+        return listOfNotNull(
+            answer,
+            answer.copy(vowel = otherVowel),
+            otherConsonant?.let { answer.copy(consonant = it) },
+        ).shuffled(random)
+    }
+
+    private companion object {
+        const val MAX_SYLLABLES = 5
     }
 }

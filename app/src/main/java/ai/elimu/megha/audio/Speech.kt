@@ -1,0 +1,45 @@
+package ai.elimu.megha.audio
+
+import android.content.Context
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.Locale
+import kotlin.coroutines.resume
+
+/** Speaks text for which no audio clip is bundled, using the device's Hindi voice. */
+class Speech(context: Context) {
+    private val ready = CompletableDeferred<Boolean>()
+    private val engine = TextToSpeech(context) { ready.complete(it == TextToSpeech.SUCCESS) }
+    private var continuation: CancellableContinuation<Unit>? = null
+
+    init {
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String) {}
+            override fun onDone(utteranceId: String) = finish(utteranceId)
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String) = finish(utteranceId)
+        })
+    }
+
+    /** Returns when the text has been spoken. Cancelling stops the voice. */
+    suspend fun speak(text: String) {
+        if (!ready.await()) return
+        engine.language = Locale("hi", "IN")
+        suspendCancellableCoroutine { waiting ->
+            continuation = waiting
+            waiting.invokeOnCancellation { engine.stop() }
+            val id = waiting.hashCode().toString()
+            if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) finish(id)
+        }
+    }
+
+    private fun finish(utteranceId: String) {
+        continuation?.takeIf { it.isActive && it.hashCode().toString() == utteranceId }?.resume(Unit)
+    }
+
+    fun shutdown() = engine.shutdown()
+}

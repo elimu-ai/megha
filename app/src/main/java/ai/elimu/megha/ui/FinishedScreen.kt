@@ -1,8 +1,6 @@
 package ai.elimu.megha.ui
 
-import ai.elimu.megha.lesson.Consonant
 import ai.elimu.megha.lesson.Syllable
-import ai.elimu.megha.lesson.Vowel
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -26,11 +24,11 @@ import kotlin.random.Random
 
 /** The end of a level: the child reads the level's syllables aloud to someone. */
 @Composable
-fun FinishedScreen(viewModel: GameViewModel, level: Consonant, stars: Int, heroHeight: Dp) {
+fun FinishedScreen(viewModel: GameViewModel, syllables: List<Syllable>, stars: Int, heroHeight: Dp) {
     GameText("★".repeat(stars) + "☆".repeat(3 - stars), 52, color = Color(0xFFFFC94A))
     Astronaut(viewModel.mood, viewModel.mouth, heroHeight)
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Vowel.entries.map { Syllable(level, it) }.chunked(3).forEach { row ->
+        syllables.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { syllable ->
                     RaisedButton(onClick = { viewModel.say(syllable) }, modifier = Modifier.size(92.dp)) {

@@ -1,6 +1,5 @@
 package ai.elimu.megha
 
-import ai.elimu.megha.lesson.ALL_SYLLABLES
 import ai.elimu.megha.lesson.Consonant
 import ai.elimu.megha.lesson.Syllable
 import ai.elimu.megha.lesson.SyllableStats
@@ -10,10 +9,10 @@ import android.content.Context
 class ProgressStore(context: Context) {
     private val preferences = context.getSharedPreferences("progress", Context.MODE_PRIVATE)
 
-    fun stars(): Map<Consonant, Int> = Consonant.entries.associateWith { preferences.getInt("stars_${it.key}", 0) }
+    fun stars(levels: List<Consonant>): Map<Consonant, Int> = levels.associateWith { preferences.getInt("stars_${it.key}", 0) }
 
     fun saveStars(level: Consonant, stars: Int) {
-        if (stars > (stars()[level] ?: 0)) preferences.edit().putInt("stars_${level.key}", stars).apply()
+        if (stars > preferences.getInt("stars_${level.key}", 0)) preferences.edit().putInt("stars_${level.key}", stars).apply()
     }
 
     private fun stats(syllable: Syllable): SyllableStats? {
@@ -30,5 +29,5 @@ class ProgressStore(context: Context) {
     }
 
     /** Syllables which have been asked but not yet answered correctly twice in a row. */
-    fun weakSyllables() = ALL_SYLLABLES.filter { syllable -> stats(syllable)?.let { it.streak < 2 } == true }
+    fun weakSyllables(syllables: List<Syllable>) = syllables.filter { syllable -> stats(syllable)?.let { it.streak < 2 } == true }
 }

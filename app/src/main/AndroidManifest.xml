@@ -1,6 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- elimu.ai Content Provider (see https://github.com/elimu-ai/content-provider) -->
+    <uses-permission android:name="${contentProviderApplicationId}.provider.READ" />
+
+    <!-- elimu.ai Analytics (see https://github.com/elimu-ai/analytics) -->
+    <uses-permission android:name="${analyticsApplicationId}.provider.READ" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <provider android:authorities="${contentProviderApplicationId}.provider.letter_sound_provider" />
+        <provider android:authorities="${analyticsApplicationId}.provider.literacy_assessment_event_provider" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@drawable/icon"

@@ -8,12 +8,17 @@ data class SyllableStats(val seen: Int = 0, val right: Int = 0, val streak: Int 
     )
 }
 
-/** A level opens once the one before it has at least two stars. */
-fun isUnlocked(level: Consonant, stars: Map<Consonant, Int>) =
-    level.ordinal == 0 || (stars[Consonant.entries[level.ordinal - 1]] ?: 0) >= 2
+/**
+ * A level opens once the one before it has at least two stars. A level which has been played stays
+ * open, since a newly mastered consonant may be listed before it.
+ */
+fun isUnlocked(level: Consonant, levels: List<Consonant>, stars: Map<Consonant, Int>): Boolean {
+    val index = levels.indexOf(level)
+    return index == 0 || (stars[level] ?: 0) > 0 || (stars[levels[index - 1]] ?: 0) >= 2
+}
 
-fun starsFor(firstTryCorrect: Int) = when {
-    firstTryCorrect >= 5 -> 3
-    firstTryCorrect >= 4 -> 2
+fun starsFor(firstTryCorrect: Int, total: Int) = when {
+    firstTryCorrect >= total -> 3
+    firstTryCorrect >= total * 0.75 -> 2
     else -> 1
 }

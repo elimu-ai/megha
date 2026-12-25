@@ -4,11 +4,14 @@ import ai.elimu.megha.lesson.Consonant
 import ai.elimu.megha.lesson.isUnlocked
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,10 +25,23 @@ private val planetColors = listOf(0xFFF6A26B, 0xFF7FD0C4, 0xFFD7A8EE, 0xFFF59AB5
 fun HomeScreen(viewModel: GameViewModel, heroHeight: androidx.compose.ui.unit.Dp) {
     TopBar(onReplay = viewModel::sayHomeInstruction)
     Astronaut(viewModel.mood, viewModel.mouth, heroHeight)
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Consonant.entries.chunked(3).forEach { row ->
+    Column(
+        Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        val levels = viewModel.alphabet?.levels
+        // Nothing can be blended yet
+        if (levels?.isEmpty() == true) {
+            RaisedButton(
+                onClick = viewModel::sayHomeInstruction,
+                modifier = Modifier.align(Alignment.CenterHorizontally).size(120.dp),
+                description = "Learn letter sounds first",
+                shape = CircleShape,
+            ) { GameText("🔒", 56) }
+        }
+        levels.orEmpty().chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                row.forEach { level -> LevelButton(viewModel, level) }
+                row.forEach { level -> LevelButton(viewModel, levels.orEmpty(), level) }
                 // Keep the second row in the same columns as the first
                 repeat(3 - row.size) { Spacer(Modifier.size(96.dp)) }
             }
@@ -35,15 +51,15 @@ fun HomeScreen(viewModel: GameViewModel, heroHeight: androidx.compose.ui.unit.Dp
 }
 
 @Composable
-private fun LevelButton(viewModel: GameViewModel, level: Consonant) {
-    val unlocked = isUnlocked(level, viewModel.stars)
+private fun LevelButton(viewModel: GameViewModel, levels: List<Consonant>, level: Consonant) {
+    val unlocked = isUnlocked(level, levels, viewModel.stars)
     val stars = viewModel.stars[level] ?: 0
     RaisedButton(
         onClick = { viewModel.chooseLevel(level) },
         modifier = Modifier.size(96.dp),
         description = if (unlocked) "Level ${level.letter}" else "Locked level",
         shape = CircleShape,
-        fill = SolidColor(planetColors[level.ordinal]),
+        fill = SolidColor(planetColors[levels.indexOf(level) % planetColors.size]),
         dimmed = if (unlocked) 1f else 0.45f,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

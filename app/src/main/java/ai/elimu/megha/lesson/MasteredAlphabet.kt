@@ -1,0 +1,39 @@
+package ai.elimu.megha.lesson
+
+/** A letter-sound correspondence, reduced to what is needed to build syllables. */
+data class LetterSound(val id: Long, val letters: String, val soundIpa: String, val usageCount: Int)
+
+private val CONSONANT = Regex("[\u0915-\u0939]\u093C?|[\u0958-\u095F]")
+
+/**
+ * Vowels which change how a consonant is written. अ is left out, since it is inherent in the
+ * consonant: there is nothing to blend.
+ */
+private val VOWELS = listOf(
+    "आ" to "ा", "इ" to "ि", "ई" to "ी", "उ" to "ु", "ऊ" to "ू", "ऋ" to "ृ",
+    "ए" to "े", "ऐ" to "ै", "ओ" to "ो", "औ" to "ौ",
+).map { (letter, matra) -> Vowel(letter, matra) }
+
+/**
+ * A syllable can be read only after the letter-sounds within it have been mastered. A vowel is
+ * included once all of its forms in the content (independent letter and matra) are mastered.
+ */
+fun masteredAlphabet(letterSounds: List<LetterSound>, isMastered: (LetterSound) -> Boolean): Alphabet {
+    val byFrequency = letterSounds.sortedByDescending { it.usageCount }
+
+    val consonants = byFrequency
+        .filter { CONSONANT.matches(it.letters) && isMastered(it) }
+        .distinctBy { it.letters }
+        .map { Consonant(it.letters, it.soundIpa) }
+
+    val vowels = VOWELS.mapNotNull { vowel ->
+        val forms = byFrequency.filter { it.letters == vowel.letter || it.letters == vowel.matra }
+        if (forms.isEmpty() || !forms.all(isMastered)) return@mapNotNull null
+        vowel to forms.maxOf { it.usageCount }
+    }.sortedByDescending { it.second }.map { it.first }
+
+    return Alphabet(consonants, vowels)
+}
+
+/** Mastered means that the two most recent assessments (newest first) were both correct. */
+fun isMastered(masteryScores: List<Float>) = masteryScores.size >= 2 && masteryScores.take(2).all { it == 1f }

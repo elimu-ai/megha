@@ -1,0 +1,99 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One release at a time, so two merges cannot claim the same version
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Check the signing secrets
+        env:
+          SIGN_ANDROID_KEY: ${{ secrets.SIGN_ANDROID_KEY }}
+          SIGN_ANDROID_ALIAS: ${{ secrets.SIGN_ANDROID_ALIAS }}
+          SIGN_ANDROID_KEY_STORE_PASSWORD: ${{ secrets.SIGN_ANDROID_KEY_STORE_PASSWORD }}
+          SIGN_ANDROID_KEY_PASSWORD: ${{ secrets.SIGN_ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in SIGN_ANDROID_KEY SIGN_ANDROID_ALIAS SIGN_ANDROID_KEY_STORE_PASSWORD SIGN_ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret $name is not available to this repository"
+              exit 1
+            fi
+          done
+
+      - name: Remove -SNAPSHOT from versionName
+        id: version
+        run: |
+          sed -i -E 's/(versionName "[0-9.]+)-SNAPSHOT"/\1"/' app/build.gradle
+          VERSION_NAME=$(sed -n -E 's/.*versionName "([0-9.]+)".*/\1/p' app/build.gradle)
+          test -n "$VERSION_NAME"
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Build, lint and test
+        run: ./gradlew build
+
+      - name: Sign the APK
+        env:
+          SIGN_ANDROID_KEY: ${{ secrets.SIGN_ANDROID_KEY }}
+          SIGN_ANDROID_ALIAS: ${{ secrets.SIGN_ANDROID_ALIAS }}
+          SIGN_ANDROID_KEY_STORE_PASSWORD: ${{ secrets.SIGN_ANDROID_KEY_STORE_PASSWORD }}
+          SIGN_ANDROID_KEY_PASSWORD: ${{ secrets.SIGN_ANDROID_KEY_PASSWORD }}
+          APK: ai.elimu.megha-${{ steps.version.outputs.name }}.apk
+        run: |
+          echo "$SIGN_ANDROID_KEY" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" sign \
+            --ks "$RUNNER_TEMP/release.keystore" \
+            --ks-key-alias "$SIGN_ANDROID_ALIAS" \
+            --ks-pass env:SIGN_ANDROID_KEY_STORE_PASSWORD \
+            --key-pass env:SIGN_ANDROID_KEY_PASSWORD \
+            --out "$APK" \
+            app/build/outputs/apk/release/app-release-unsigned.apk
+          "$APKSIGNER" verify "$APK"
+          rm "$RUNNER_TEMP/release.keystore"
+
+      - name: Commit, tag and start the next version
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          git commit -m "chore: prepare release $VERSION_NAME" app/build.gradle
+          git tag "$VERSION_NAME"
+
+          VERSION_CODE=$(sed -n -E 's/.*versionCode ([0-9]+).*/\1/p' app/build.gradle)
+          NEXT_CODE=$((VERSION_CODE + 1))
+          NEXT_NAME="$((NEXT_CODE / 1000000)).$((NEXT_CODE / 1000 % 1000)).$((NEXT_CODE % 1000))-SNAPSHOT"
+          sed -i -E "s/versionCode [0-9]+/versionCode $NEXT_CODE/; s/versionName \"[^\"]+\"/versionName \"$NEXT_NAME\"/" app/build.gradle
+          git commit -m "chore: prepare for next development iteration" app/build.gradle
+
+          # Both or neither: if main has moved on, nothing is published
+          git push --atomic origin HEAD:main "refs/tags/$VERSION_NAME"
+
+      - name: Create the GitHub release with the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          gh release create "$VERSION_NAME" "ai.elimu.megha-$VERSION_NAME.apk" \
+            --verify-tag --title "$VERSION_NAME" --generate-notes

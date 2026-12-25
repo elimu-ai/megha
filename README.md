@@ -15,6 +15,12 @@ Kotlin and Jetpack Compose. Needs JDK 17 and the Android SDK (platform 36).
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
+## Releases
+
+Every merge to `main` runs the `Release` workflow. It tags the version in `app/build.gradle`, moves `main` on to the next `-SNAPSHOT` version, and attaches a signed APK to the GitHub release.
+
+It needs the secrets `SIGN_ANDROID_KEY` (the keystore, base64 encoded), `SIGN_ANDROID_ALIAS`, `SIGN_ANDROID_KEY_STORE_PASSWORD` and `SIGN_ANDROID_KEY_PASSWORD`.
+
 ## Regenerating assets
 
 Needs `espeak-ng`, `ffmpeg`, and Python with Pillow, NumPy and OpenCV.

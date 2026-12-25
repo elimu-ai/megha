@@ -29,9 +29,19 @@ fun HomeScreen(viewModel: GameViewModel, heroHeight: androidx.compose.ui.unit.Dp
         Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        viewModel.alphabet.levels.chunked(3).forEach { row ->
+        val levels = viewModel.alphabet?.levels
+        // Nothing can be blended yet
+        if (levels?.isEmpty() == true) {
+            RaisedButton(
+                onClick = viewModel::sayHomeInstruction,
+                modifier = Modifier.align(Alignment.CenterHorizontally).size(120.dp),
+                description = "Learn letter sounds first",
+                shape = CircleShape,
+            ) { GameText("🔒", 56) }
+        }
+        levels.orEmpty().chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                row.forEach { level -> LevelButton(viewModel, level) }
+                row.forEach { level -> LevelButton(viewModel, levels.orEmpty(), level) }
                 // Keep the second row in the same columns as the first
                 repeat(3 - row.size) { Spacer(Modifier.size(96.dp)) }
             }
@@ -41,15 +51,15 @@ fun HomeScreen(viewModel: GameViewModel, heroHeight: androidx.compose.ui.unit.Dp
 }
 
 @Composable
-private fun LevelButton(viewModel: GameViewModel, level: Consonant) {
-    val unlocked = isUnlocked(level, viewModel.alphabet.levels, viewModel.stars)
+private fun LevelButton(viewModel: GameViewModel, levels: List<Consonant>, level: Consonant) {
+    val unlocked = isUnlocked(level, levels, viewModel.stars)
     val stars = viewModel.stars[level] ?: 0
     RaisedButton(
         onClick = { viewModel.chooseLevel(level) },
         modifier = Modifier.size(96.dp),
         description = if (unlocked) "Level ${level.letter}" else "Locked level",
         shape = CircleShape,
-        fill = SolidColor(planetColors[viewModel.alphabet.levels.indexOf(level) % planetColors.size]),
+        fill = SolidColor(planetColors[levels.indexOf(level) % planetColors.size]),
         dimmed = if (unlocked) 1f else 0.45f,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

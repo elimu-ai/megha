@@ -1,11 +1,12 @@
 package ai.elimu.megha
 
 import ai.elimu.megha.lesson.Alphabet
-import ai.elimu.megha.lesson.BUILT_IN_ALPHABET
+import ai.elimu.megha.lesson.Consonant
 import ai.elimu.megha.lesson.Lesson
 import ai.elimu.megha.lesson.Step
 import ai.elimu.megha.lesson.Syllable
 import ai.elimu.megha.lesson.SyllableStats
+import ai.elimu.megha.lesson.Vowel
 import ai.elimu.megha.lesson.isUnlocked
 import ai.elimu.megha.lesson.starsFor
 import org.junit.Assert.assertEquals
@@ -15,7 +16,12 @@ import org.junit.Test
 import kotlin.random.Random
 
 class LessonTest {
-    private val alphabet = BUILT_IN_ALPHABET
+    private val alphabet = Alphabet(
+        consonants = listOf("म" to "m", "न" to "n", "स" to "s", "ल" to "l", "र" to "r")
+            .map { (letter, soundIpa) -> Consonant(letter, soundIpa) },
+        vowels = listOf("आ" to "ा", "ई" to "ी", "ऊ" to "ू", "ए" to "े", "ओ" to "ो")
+            .map { (letter, matra) -> Vowel(letter, matra) },
+    )
     private val ma = alphabet.consonants[0]
     private val na = alphabet.consonants[1]
     private val sa = alphabet.consonants[2]

@@ -1,11 +1,12 @@
 package ai.elimu.megha.ui
 
 import ai.elimu.megha.ProgressStore
+import ai.elimu.megha.loadMasteredAlphabet
 import ai.elimu.megha.audio.ClipPlayer
 import ai.elimu.megha.audio.MouthFrame
 import ai.elimu.megha.audio.Speech
 import ai.elimu.megha.audio.loadMouthTracks
-import ai.elimu.megha.lesson.BUILT_IN_ALPHABET
+import ai.elimu.megha.lesson.Alphabet
 import ai.elimu.megha.lesson.Consonant
 import ai.elimu.megha.lesson.Lesson
 import ai.elimu.megha.lesson.Step
@@ -20,7 +21,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class Mood { SMILE, HAPPY, OH }
 
@@ -48,15 +51,18 @@ sealed interface Screen {
     data class Finished(val syllables: List<Syllable>, val stars: Int) : Screen
 }
 
+private const val LOCKED = "locked"
+
 class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val store = ProgressStore(application)
     private val player = ClipPlayer(application.assets, loadMouthTracks(application.assets))
 
-    var alphabet by mutableStateOf(BUILT_IN_ALPHABET)
+    /** Null while loading. */
+    var alphabet by mutableStateOf<Alphabet?>(null)
         private set
     var screen by mutableStateOf<Screen>(Screen.Home)
         private set
-    var stars by mutableStateOf(store.stars(alphabet.levels))
+    var stars by mutableStateOf(emptyMap<Consonant, Int>())
         private set
     var mood by mutableStateOf(Mood.SMILE)
         private set
@@ -68,14 +74,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     /** What to say when there is no clip with that name. */
     private val spokenText
-        get() = alphabet.consonants.associate { it.key to it.letter } +
-            alphabet.vowels.associate { it.key to it.letter } +
-            alphabet.syllables.associate { it.id to it.text }
+        get() = alphabet?.run {
+            consonants.associate { it.key to it.letter } +
+                vowels.associate { it.key to it.letter } +
+                syllables.associate { it.id to it.text }
+        }.orEmpty() + (LOCKED to "पहले अक्षरों की आवाज़ें सीखो")
 
     private var lesson: Lesson? = null
     private var audioJob: Job? = null
     private var turnJob: Job? = null
     private var paused = false
+    private var loadJob: Job? = null
 
     /** Plays clips in order, replacing whatever was playing. */
     private fun play(vararg names: String): Job {
@@ -99,22 +108,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resume() {
         paused = false
+        // The child may have mastered more letter-sounds in another app
+        if (screen == Screen.Home) load()
+    }
+
+    private fun load() {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) { loadMasteredAlphabet(getApplication()) }
+            stars = store.stars(loaded.levels)
+            alphabet = loaded
+        }
     }
 
     fun goHome() {
         turnJob?.cancel()
         audioJob?.cancel()
         lesson = null
-        stars = store.stars(alphabet.levels)
         mood = Mood.SMILE
         screen = Screen.Home
+        load()
     }
 
     fun sayHomeInstruction() {
-        play("p_home")
+        play(if (alphabet?.levels?.isEmpty() == true) LOCKED else "p_home")
     }
 
     fun chooseLevel(level: Consonant) {
+        val alphabet = alphabet ?: return
         val levels = alphabet.levels
         if (isUnlocked(level, levels, stars)) {
             lesson = Lesson(level, alphabet, store.weakSyllables(alphabet.syllables))

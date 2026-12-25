@@ -20,6 +20,11 @@ class MasteredAlphabetTest {
     }
 
     @Test
+    fun syllableHasTheIdsOfItsConsonantAndMatra() {
+        assertEquals(listOf(0L, 3L), alphabet("म", "आ", "ा").syllables.single().letterSoundIds)
+    }
+
+    @Test
     fun vowelNeedsBothItsLetterAndItsMatra() {
         assertTrue(alphabet("म", "आ").vowels.isEmpty())
         assertTrue(alphabet("म", "ा").vowels.isEmpty())

@@ -6,11 +6,11 @@ private val CLIP_KEYS = mapOf(
     "आ" to "aa", "ई" to "ii", "ऊ" to "uu", "ए" to "e", "ओ" to "o",
 )
 
-data class Consonant(val letter: String, val soundIpa: String) {
+data class Consonant(val letter: String, val soundIpa: String, val letterSoundId: Long = 0) {
     val key get() = CLIP_KEYS[letter] ?: letter
 }
 
-data class Vowel(val letter: String, val matra: String) {
+data class Vowel(val letter: String, val matra: String, val letterSoundId: Long = 0) {
     val key get() = CLIP_KEYS[letter] ?: letter
 }
 
@@ -18,6 +18,9 @@ data class Syllable(val consonant: Consonant, val vowel: Vowel) {
     /** Also the name of the syllable's audio clip, if one is bundled. */
     val id = "${consonant.key}_${vowel.key}"
     val text = consonant.letter + vowel.matra
+
+    /** The letter-sounds within the syllable, in reading order. */
+    val letterSoundIds get() = listOf(consonant.letterSoundId, vowel.letterSoundId)
 }
 
 /** The consonants and vowels which the child can blend, most frequent first. */

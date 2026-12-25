@@ -61,7 +61,7 @@ fun GameApp(viewModel: GameViewModel) {
                                 is Step.Read -> ReadScreen(viewModel, screen.turn, heroHeight)
                             }
                         }
-                        is Screen.Finished -> FinishedScreen(viewModel, screen.level, screen.stars, heroHeight)
+                        is Screen.Finished -> FinishedScreen(viewModel, screen.syllables, screen.stars, heroHeight)
                     }
                 }
             }

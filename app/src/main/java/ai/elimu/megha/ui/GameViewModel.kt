@@ -4,6 +4,7 @@ import ai.elimu.megha.ProgressStore
 import ai.elimu.megha.audio.ClipPlayer
 import ai.elimu.megha.audio.MouthFrame
 import ai.elimu.megha.audio.loadMouthTracks
+import ai.elimu.megha.lesson.BUILT_IN_ALPHABET
 import ai.elimu.megha.lesson.Consonant
 import ai.elimu.megha.lesson.Lesson
 import ai.elimu.megha.lesson.Step
@@ -43,16 +44,18 @@ class Turn(val step: Step, val progress: Float, val options: List<Syllable>) {
 sealed interface Screen {
     data object Home : Screen
     data class Playing(val turn: Turn) : Screen
-    data class Finished(val level: Consonant, val stars: Int) : Screen
+    data class Finished(val syllables: List<Syllable>, val stars: Int) : Screen
 }
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val store = ProgressStore(application)
     private val player = ClipPlayer(application.assets, loadMouthTracks(application.assets))
 
+    var alphabet by mutableStateOf(BUILT_IN_ALPHABET)
+        private set
     var screen by mutableStateOf<Screen>(Screen.Home)
         private set
-    var stars by mutableStateOf(store.stars())
+    var stars by mutableStateOf(store.stars(alphabet.levels))
         private set
     var mood by mutableStateOf(Mood.SMILE)
         private set
@@ -90,7 +93,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         turnJob?.cancel()
         audioJob?.cancel()
         lesson = null
-        stars = store.stars()
+        stars = store.stars(alphabet.levels)
         mood = Mood.SMILE
         screen = Screen.Home
     }
@@ -100,12 +103,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun chooseLevel(level: Consonant) {
-        if (isUnlocked(level, stars)) {
-            lesson = Lesson(level, store.weakSyllables())
+        val levels = alphabet.levels
+        if (isUnlocked(level, levels, stars)) {
+            lesson = Lesson(level, alphabet, store.weakSyllables(alphabet.syllables))
             advance()
         } else {
             // Say the letter which has to be learned first
-            play(Consonant.entries[level.ordinal - 1].key)
+            play(levels[levels.indexOf(level) - 1].key)
         }
     }
 
@@ -205,11 +209,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun finish(lesson: Lesson) {
-        val earned = starsFor(lesson.firstTryCorrect)
+        val earned = starsFor(lesson.firstTryCorrect, lesson.syllables.size)
         store.saveStars(lesson.level, earned)
         this.lesson = null
         mood = Mood.HAPPY
-        screen = Screen.Finished(lesson.level, earned)
+        screen = Screen.Finished(lesson.syllables, earned)
         play("p_great", "p_tell")
     }
 }

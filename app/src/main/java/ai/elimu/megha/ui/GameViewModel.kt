@@ -1,5 +1,7 @@
 package ai.elimu.megha.ui
 
+import ai.elimu.analytics.utils.AssessmentEventUtil
+import ai.elimu.megha.BuildConfig
 import ai.elimu.megha.ProgressStore
 import ai.elimu.megha.loadMasteredAlphabet
 import ai.elimu.megha.audio.ClipPlayer
@@ -13,7 +15,9 @@ import ai.elimu.megha.lesson.Step
 import ai.elimu.megha.lesson.Syllable
 import ai.elimu.megha.lesson.isUnlocked
 import ai.elimu.megha.lesson.starsFor
+import ai.elimu.model.v2.enums.content.LiteracySkill
 import android.app.Application
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,11 +28,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 enum class Mood { SMILE, HAPPY, OH }
 
 /** One step on screen, with what the child has done in it so far. */
 class Turn(val step: Step, val progress: Float, val options: List<Syllable>) {
+    val startTimeMs = SystemClock.elapsedRealtime()
+
     /** Blend: the two sounds are moving together. */
     var merging by mutableStateOf(false)
 
@@ -224,6 +232,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (turn.correct != null) return
         val correct = choice == question.syllable
         if (!question.isRetry) store.record(question.syllable, correct)
+        // Only the first try of a reading check shows whether the child can read the syllable
+        if (question is Step.Read && question.isCheck && !question.isRetry) report(turn, correct)
         lesson.answer(question, correct)
         turn.picked = choice
         turn.correct = correct
@@ -239,6 +249,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             delay(400)
             advance()
         }
+    }
+
+    private fun report(turn: Turn, correct: Boolean) {
+        val letterSoundIds = JSONArray(turn.step.syllable.letterSoundIds)
+        AssessmentEventUtil.reportLiteracyAssessmentEvent(
+            literacySkill = LiteracySkill.SYLLABLE_NAMING,
+            masteryScore = if (correct) 1f else 0f,
+            timeSpentMs = SystemClock.elapsedRealtime() - turn.startTimeMs,
+            additionalData = JSONObject().put("letter_sound_ids", letterSoundIds),
+            context = getApplication(),
+            analyticsApplicationId = BuildConfig.ANALYTICS_APPLICATION_ID,
+        )
     }
 
     private fun finish(lesson: Lesson) {

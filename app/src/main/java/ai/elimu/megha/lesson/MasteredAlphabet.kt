@@ -24,12 +24,14 @@ fun masteredAlphabet(letterSounds: List<LetterSound>, isMastered: (LetterSound) 
     val consonants = byFrequency
         .filter { CONSONANT.matches(it.letters) && isMastered(it) }
         .distinctBy { it.letters }
-        .map { Consonant(it.letters, it.soundIpa) }
+        .map { Consonant(it.letters, it.soundIpa, it.id) }
 
     val vowels = VOWELS.mapNotNull { vowel ->
         val forms = byFrequency.filter { it.letters == vowel.letter || it.letters == vowel.matra }
         if (forms.isEmpty() || !forms.all(isMastered)) return@mapNotNull null
-        vowel to forms.maxOf { it.usageCount }
+        // The matra is the form which is read within a syllable
+        val form = forms.firstOrNull { it.letters == vowel.matra } ?: forms.first()
+        vowel.copy(letterSoundId = form.id) to forms.maxOf { it.usageCount }
     }.sortedByDescending { it.second }.map { it.first }
 
     return Alphabet(consonants, vowels)

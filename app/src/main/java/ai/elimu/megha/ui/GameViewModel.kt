@@ -3,6 +3,7 @@ package ai.elimu.megha.ui
 import ai.elimu.megha.ProgressStore
 import ai.elimu.megha.audio.ClipPlayer
 import ai.elimu.megha.audio.MouthFrame
+import ai.elimu.megha.audio.Speech
 import ai.elimu.megha.audio.loadMouthTracks
 import ai.elimu.megha.lesson.BUILT_IN_ALPHABET
 import ai.elimu.megha.lesson.Consonant
@@ -62,6 +63,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     var mouth by mutableStateOf<MouthFrame?>(null)
         private set
 
+    private val speech = Speech(application)
+    private val clips = application.assets.list("audio").orEmpty().map { it.removeSuffix(".ogg") }.toSet()
+
+    /** What to say when there is no clip with that name. */
+    private val spokenText
+        get() = alphabet.consonants.associate { it.key to it.letter } +
+            alphabet.vowels.associate { it.key to it.letter } +
+            alphabet.syllables.associate { it.id to it.text }
+
     private var lesson: Lesson? = null
     private var audioJob: Job? = null
     private var turnJob: Job? = null
@@ -74,11 +84,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         return viewModelScope.launch {
             if (paused) return@launch
             for (name in names) {
-                player.play(name) { mouth = it }
+                if (name in clips) player.play(name) { mouth = it } else spokenText[name]?.let { speech.speak(it) }
                 delay(180)
             }
         }.also { audioJob = it }
     }
+
+    override fun onCleared() = speech.shutdown()
 
     fun pause() {
         paused = true

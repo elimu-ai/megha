@@ -45,7 +45,8 @@ fun ReadScreen(viewModel: GameViewModel, turn: Turn, heroHeight: Dp) {
             .widthIn(min = 200.dp)
             .background(Cream, shape)
             .border(5.dp, Ink, shape)
-            .padding(horizontal = 36.dp),
+            // The vertical padding keeps matras above the letter from being covered by the border
+            .padding(horizontal = 36.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) { GameText(turn.step.syllable.text, 108) }
     Choices(turn) { option ->

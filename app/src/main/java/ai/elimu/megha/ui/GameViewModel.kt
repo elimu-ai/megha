@@ -17,6 +17,8 @@ import ai.elimu.megha.lesson.isUnlocked
 import ai.elimu.megha.lesson.starsFor
 import ai.elimu.model.v2.enums.content.LiteracySkill
 import android.app.Application
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,8 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -94,6 +96,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var paused = false
     private var loadJob: Job? = null
 
+    // Content is loaded off the main thread, but the thread needs a Looper because the
+    // Content Provider library shows a Toast when loading fails
+    private val loaderThread = HandlerThread("ContentLoader").apply { start() }
+    private val loaderDispatcher = Handler(loaderThread.looper).asCoroutineDispatcher()
+
     /** Plays clips in order, replacing whatever was playing. */
     private fun play(vararg names: String): Job {
         audioJob?.cancel()
@@ -107,7 +114,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }.also { audioJob = it }
     }
 
-    override fun onCleared() = speech.shutdown()
+    override fun onCleared() {
+        speech.shutdown()
+        loaderThread.quitSafely()
+    }
 
     fun pause() {
         paused = true
@@ -123,7 +133,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun load() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            val loaded = withContext(Dispatchers.IO) { loadMasteredAlphabet(getApplication()) }
+            val loaded = withContext(loaderDispatcher) { loadMasteredAlphabet(getApplication()) }
             stars = store.stars(loaded.levels)
             alphabet = loaded
         }

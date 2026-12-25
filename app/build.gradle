@@ -46,6 +46,8 @@ android {
 dependencies {
     implementation libs.elimu.content.provider // https://jitpack.io/#ai.elimu/content-provider
 
+    implementation libs.kotlinx.coroutines.android
+
     // Jetpack Compose
     implementation platform(libs.androidx.compose.bom)
     implementation libs.androidx.activity.compose

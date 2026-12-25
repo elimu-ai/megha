@@ -13,7 +13,7 @@ import android.util.Log
 
 /**
  * Loads the letter-sounds from the Content Provider, keeping those which Analytics shows as
- * mastered. Slow, so not to be called on the main thread.
+ * mastered. Slow, so not to be called on the main thread. The calling thread needs a Looper.
  */
 fun loadMasteredAlphabet(context: Context): Alphabet {
     val empty = Alphabet(emptyList(), emptyList())

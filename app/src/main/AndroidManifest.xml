@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Vibrates on a wrong answer -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- elimu.ai Content Provider (see https://github.com/elimu-ai/content-provider) -->
     <uses-permission android:name="${contentProviderApplicationId}.provider.READ" />
 

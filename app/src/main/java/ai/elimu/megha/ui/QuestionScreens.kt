@@ -1,6 +1,8 @@
 package ai.elimu.megha.ui
 
 import ai.elimu.megha.lesson.Syllable
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.background
@@ -20,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -70,7 +73,7 @@ private fun Choices(turn: Turn, choice: @Composable (Syllable) -> Unit) {
     }
 }
 
-/** One of three choices. Turns green or red, and shakes, once it has been answered. */
+/** One of three choices. Turns green, or red with a shake and a vibration, once it has been answered. */
 @Composable
 private fun Choice(turn: Turn, option: Syllable, onClick: () -> Unit, content: @Composable () -> Unit) {
     val picked = turn.picked == option
@@ -82,8 +85,10 @@ private fun Choice(turn: Turn, option: Syllable, onClick: () -> Unit, content: @
     }
     val wrong = picked && turn.correct == false
     val shake = remember(turn, option) { Animatable(0f) }
+    val vibrator = LocalContext.current.getSystemService(Vibrator::class.java)
     LaunchedEffect(wrong) {
         if (wrong) {
+            vibrator.vibrate(VibrationEffect.createOneShot(300, VibrationEffect.DEFAULT_AMPLITUDE))
             shake.animateTo(0f, keyframes {
                 durationMillis = 500
                 -16f at 60

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="p_blend">Bring the two together, and join the sounds.</string>
+    <string name="p_listen">Listen, and touch the right letters.</string>
+    <string name="p_read">Read. Then choose the right sound, and press the green button.</string>
+    <string name="p_good">Well done!</string>
+    <string name="p_great">Great job!</string>
+    <string name="p_again">That\'s okay. Let\'s blend it again.</string>
+    <string name="p_home">Choose a letter.</string>
+    <string name="p_tell">Now read these to someone.</string>
+    <string name="p_locked">First learn the letter sounds.</string>
+</resources>

@@ -8,6 +8,8 @@ data class Syllable(val first: LetterSound, val second: LetterSound) {
     val letterSoundIds = listOf(first.id, second.id)
 }
 
+const val SYLLABLES_PER_LESSON = 5
+
 /** The syllables of one level. */
 data class Level(val syllables: List<Syllable>) {
     /** Shown on the level's button. */
@@ -17,9 +19,5 @@ data class Level(val syllables: List<Syllable>) {
 /** The syllables which the child can blend, most frequent first. */
 data class Syllabary(val syllables: List<Syllable>) {
     /** There must be two syllables to choose between. */
-    val levels = if (syllables.size >= 2) syllables.chunked(SYLLABLES_PER_LEVEL).map(::Level) else emptyList()
-
-    private companion object {
-        const val SYLLABLES_PER_LEVEL = 5
-    }
+    val levels = if (syllables.size >= 2) syllables.chunked(SYLLABLES_PER_LESSON).map(::Level) else emptyList()
 }

@@ -1,5 +1,6 @@
 package ai.elimu.megha.ui
 
+import ai.elimu.megha.lesson.LetterSound
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.keyframes
@@ -86,7 +87,6 @@ fun BlendScreen(viewModel: GameViewModel, turn: Turn, heroHeight: Dp) {
             )
 
             // Each tile starts on the side where its sound is read
-            val consonantIsLeft = !syllable.isVowelFirst
             fun Modifier.side(isLeft: Boolean, scope: BoxScope) = with(scope) {
                 if (isLeft) align(Alignment.TopStart).offset(leftX, 30.dp)
                 else align(Alignment.TopEnd).offset(-rightX, 30.dp)
@@ -95,21 +95,22 @@ fun BlendScreen(viewModel: GameViewModel, turn: Turn, heroHeight: Dp) {
             Box(Modifier.size(width, 220.dp).align(Alignment.TopCenter)) {
                 GameText("+", 52, Modifier.align(Alignment.TopCenter).padding(top = 62.dp), Cream)
                 SoundTile(
-                    letter = syllable.consonant.letter,
+                    letter = syllable.first.spokenLetters,
+                    hint = vowelSignHint(syllable.first),
                     colors = listOf(Color(0xFFFFD9B8), Color(0xFFF08A5B)),
-                    modifier = Modifier.side(consonantIsLeft, this),
-                    onTap = { viewModel.tapSound(turn, isConsonant = true) },
-                    onDrag = { drag(consonantIsLeft, it) },
+                    modifier = Modifier.side(true, this),
+                    onTap = { viewModel.tapSound(turn, isFirst = true) },
+                    onDrag = { drag(true, it) },
                     onDragStarted = { dragging = true },
                     onDragStopped = { release() },
                 )
                 SoundTile(
-                    letter = syllable.vowel.letter,
-                    hint = syllable.vowel.matra.takeIf { it.isNotEmpty() }?.let { "◌$it" },
+                    letter = syllable.second.spokenLetters,
+                    hint = vowelSignHint(syllable.second),
                     colors = listOf(Color(0xFFD5FBF2), Color(0xFF5FBFAE)),
-                    modifier = Modifier.side(!consonantIsLeft, this),
-                    onTap = { viewModel.tapSound(turn, isConsonant = false) },
-                    onDrag = { drag(!consonantIsLeft, it) },
+                    modifier = Modifier.side(false, this),
+                    onTap = { viewModel.tapSound(turn, isFirst = false) },
+                    onDrag = { drag(false, it) },
                     onDragStarted = { dragging = true },
                     onDragStopped = { release() },
                 )
@@ -125,6 +126,10 @@ fun BlendScreen(viewModel: GameViewModel, turn: Turn, heroHeight: Dp) {
         dimmed = if (turn.merged) 1f else 0.35f,
     ) { Icon(GameIcon.Next, 50.dp) }
 }
+
+/** How the letters are written within a syllable, if that differs from how they are on their own. */
+private fun vowelSignHint(letterSound: LetterSound) =
+    "◌${letterSound.letters}".takeIf { letterSound.letters != letterSound.spokenLetters }
 
 /** A sound with a face, which can be tapped to hear it or dragged to the other one. */
 @Composable

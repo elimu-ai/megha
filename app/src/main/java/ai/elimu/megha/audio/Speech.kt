@@ -1,6 +1,8 @@
 package ai.elimu.megha.audio
 
 import android.content.Context
+import android.icu.lang.UScript
+import android.icu.util.ULocale
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.CancellableContinuation
@@ -42,4 +44,10 @@ class Speech(context: Context) {
     }
 
     fun shutdown() = engine.shutdown()
+}
+
+/** The most likely language in India of text written in the same script, e.g. Hindi for Devanagari. */
+fun localeFor(text: String): Locale {
+    val script = UScript.getShortName(UScript.getScript(text.codePointAt(0)))
+    return ULocale.addLikelySubtags(ULocale("und_${script}_IN")).toLocale()
 }

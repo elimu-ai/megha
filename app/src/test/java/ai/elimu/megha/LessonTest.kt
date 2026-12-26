@@ -1,12 +1,12 @@
 package ai.elimu.megha
 
-import ai.elimu.megha.lesson.Alphabet
-import ai.elimu.megha.lesson.Consonant
 import ai.elimu.megha.lesson.Lesson
+import ai.elimu.megha.lesson.LetterSound
+import ai.elimu.megha.lesson.Level
 import ai.elimu.megha.lesson.Step
+import ai.elimu.megha.lesson.Syllabary
 import ai.elimu.megha.lesson.Syllable
 import ai.elimu.megha.lesson.SyllableStats
-import ai.elimu.megha.lesson.Vowel
 import ai.elimu.megha.lesson.isUnlocked
 import ai.elimu.megha.lesson.starsFor
 import org.junit.Assert.assertEquals
@@ -16,21 +16,18 @@ import org.junit.Test
 import kotlin.random.Random
 
 class LessonTest {
-    private val alphabet = Alphabet(
-        consonants = listOf("म" to "m", "न" to "n", "स" to "s", "ल" to "l", "र" to "r")
-            .map { (letter, soundIpa) -> Consonant(letter, soundIpa) },
-        vowels = listOf("आ" to "ा", "ई" to "ी", "ऊ" to "ू", "ए" to "े", "ओ" to "ो")
-            .map { (letter, matra) -> Vowel(letter, matra) },
-    )
-    private val ma = alphabet.consonants[0]
-    private val na = alphabet.consonants[1]
-    private val sa = alphabet.consonants[2]
-    private val vowels = alphabet.vowels
+    private val consonants = listOf("म" to "m", "न" to "n", "स" to "s", "ल" to "l", "र" to "r")
+        .mapIndexed { index, (letters, ipa) -> LetterSound(index.toLong(), letters, ipa, 0) }
+    private val vowels = listOf("ा" to "aː", "ी" to "iː", "ू" to "uː", "े" to "eː", "ो" to "oː")
+        .mapIndexed { index, (letters, ipa) -> LetterSound(10L + index, letters, ipa, 0) }
+    private val syllabary = Syllabary(consonants.flatMap { first -> vowels.map { Syllable(first, it) } })
+    private val ma = syllabary.levels[0]
+    private val na = syllabary.levels[1]
     private fun steps(lesson: Lesson) = generateSequence { lesson.next() }.toList()
 
     @Test
     fun levelHasBlendListenAndCheckSteps() {
-        val steps = steps(Lesson(ma, alphabet, random = Random(1)))
+        val steps = steps(Lesson(ma, syllabary, random = Random(1)))
         assertEquals(5, steps.count { it is Step.Blend })
         assertEquals(9, steps.count { it is Step.Listen })
         assertEquals(5, steps.count { it is Step.Read })
@@ -38,14 +35,14 @@ class LessonTest {
 
     @Test
     fun atMostTwoWeakSyllablesFromOtherLevelsAreReviewed() {
-        val weak = vowels.take(3).map { Syllable(ma, it) }
-        val steps = steps(Lesson(na, alphabet, weak, Random(1)))
+        val weak = ma.syllables.take(3)
+        val steps = steps(Lesson(na, syllabary, weak, Random(1)))
         assertEquals(2, steps.count { it is Step.Read && !it.isCheck })
     }
 
     @Test
     fun wrongAnswerTeachesAgainThenAsksAgain() {
-        val lesson = Lesson(ma, alphabet, random = Random(1))
+        val lesson = Lesson(ma, syllabary, random = Random(1))
         lesson.next()
         val question = lesson.next() as Step.Question
         lesson.answer(question, correct = false)
@@ -56,8 +53,8 @@ class LessonTest {
 
     @Test
     fun onlyFirstTryCheckAnswersCount() {
-        val lesson = Lesson(ma, alphabet, random = Random(1))
-        val syllable = Syllable(ma, vowels[0])
+        val lesson = Lesson(ma, syllabary, random = Random(1))
+        val syllable = ma.syllables[0]
         lesson.answer(Step.Read(syllable, isCheck = true), correct = true)
         lesson.answer(Step.Read(syllable, isRetry = true), correct = true)
         lesson.answer(Step.Listen(syllable), correct = true)
@@ -66,12 +63,12 @@ class LessonTest {
 
     @Test
     fun wrongChoicesShareOneSound() {
-        val answer = Syllable(sa, vowels[4])
-        val options = Lesson(sa, alphabet, random = Random(1)).options(answer)
+        val answer = syllabary.syllables[14]
+        val options = Lesson(na, syllabary, random = Random(1)).options(answer)
         assertEquals(3, options.distinct().size)
         assertTrue(answer in options)
         options.filter { it != answer }.forEach {
-            assertTrue((it.consonant == answer.consonant) != (it.vowel == answer.vowel))
+            assertTrue((it.first == answer.first) != (it.second == answer.second))
         }
     }
 
@@ -79,23 +76,24 @@ class LessonTest {
     fun starsAndUnlocking() {
         assertEquals(listOf(1, 2, 3), listOf(3, 4, 5).map { starsFor(it, 5) })
         assertEquals(1, starsFor(1, 2))
-        val levels = alphabet.levels
+        val levels = syllabary.levels
+        fun stars(level: Level, count: Int) = level.syllables.associateWith { count }
         assertTrue(isUnlocked(ma, levels, emptyMap()))
-        assertFalse(isUnlocked(na, levels, mapOf(ma to 1)))
-        assertTrue(isUnlocked(na, levels, mapOf(ma to 2)))
-        assertTrue(isUnlocked(na, levels, mapOf(na to 1)))
+        assertFalse(isUnlocked(na, levels, stars(ma, 1)))
+        assertTrue(isUnlocked(na, levels, stars(ma, 2)))
+        assertTrue(isUnlocked(na, levels, stars(na, 1)))
     }
 
     @Test
-    fun oneConsonantAndTwoVowelsGiveTwoChoices() {
-        val small = Alphabet(listOf(ma), vowels.take(2))
-        val lesson = Lesson(ma, small, random = Random(1))
+    fun twoSyllablesGiveTwoChoices() {
+        val small = Syllabary(syllabary.syllables.take(2))
+        val lesson = Lesson(small.levels.single(), small, random = Random(1))
         assertEquals(small.syllables.toSet(), lesson.options(small.syllables[0]).toSet())
     }
 
     @Test
-    fun noLevelsUntilTwoVowelsAreMastered() {
-        assertEquals(emptyList<Any>(), Alphabet(listOf(ma), vowels.take(1)).levels)
+    fun noLevelsUntilTwoSyllablesCanBeRead() {
+        assertEquals(emptyList<Level>(), Syllabary(syllabary.syllables.take(1)).levels)
     }
 
     @Test

@@ -4,19 +4,22 @@ import ai.elimu.analytics.utils.AssessmentEventUtil
 import ai.elimu.analytics.utils.LearningEventUtil
 import ai.elimu.megha.BuildConfig
 import ai.elimu.megha.ProgressStore
-import ai.elimu.megha.loadMasteredAlphabet
+import ai.elimu.megha.loadLetterSoundPairs
+import ai.elimu.megha.loadMasteredSyllabary
 import ai.elimu.megha.audio.ClipPlayer
+import ai.elimu.megha.audio.Clips
 import ai.elimu.megha.audio.MouthFrame
 import ai.elimu.megha.audio.Speech
 import ai.elimu.megha.audio.loadMouthTracks
-import ai.elimu.megha.lesson.Alphabet
-import ai.elimu.megha.lesson.Consonant
+import ai.elimu.megha.audio.localeFor
 import ai.elimu.megha.lesson.Lesson
+import ai.elimu.megha.lesson.LetterSound
+import ai.elimu.megha.lesson.Level
 import ai.elimu.megha.lesson.Step
+import ai.elimu.megha.lesson.Syllabary
 import ai.elimu.megha.lesson.Syllable
 import ai.elimu.megha.lesson.isUnlocked
 import ai.elimu.megha.lesson.starsFor
-import ai.elimu.model.v2.enums.Language
 import ai.elimu.model.v2.enums.content.LiteracySkill
 import android.app.Application
 import android.os.Handler
@@ -54,8 +57,8 @@ class Turn(val step: Step, val progress: Float, val options: List<Syllable>) {
     /** Question: whether the answer was right, or null before answering. */
     var correct by mutableStateOf<Boolean?>(null)
 
-    var consonantHeard = false
-    var vowelHeard = false
+    var firstHeard = false
+    var secondHeard = false
 }
 
 sealed interface Screen {
@@ -66,16 +69,19 @@ sealed interface Screen {
 
 private const val LOCKED = "locked"
 
+/** Marks a name as text to be spoken, not a clip. */
+private const val TEXT = "text:"
+
 class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val store = ProgressStore(application)
     private val player = ClipPlayer(application.assets, loadMouthTracks(application.assets))
 
     /** Null while loading. */
-    var alphabet by mutableStateOf<Alphabet?>(null)
+    var syllabary by mutableStateOf<Syllabary?>(null)
         private set
     var screen by mutableStateOf<Screen>(Screen.Home)
         private set
-    var stars by mutableStateOf(emptyMap<Consonant, Int>())
+    var stars by mutableStateOf(emptyMap<Syllable, Int>())
         private set
     var mood by mutableStateOf(Mood.SMILE)
         private set
@@ -83,17 +89,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     private val speech = Speech(application)
-    private val clips = application.assets.list("audio").orEmpty().map { it.removeSuffix(".ogg") }.toSet()
+    private val clips = Clips(application.assets)
+    private val clipNames = application.assets.list("audio").orEmpty().map { it.removeSuffix(".ogg") }.toSet()
 
-    /** What to say when there is no clip with that name. */
-    private val spokenText
-        get() = alphabet?.run {
-            consonants.associate { it.key to it.letter } +
-                vowels.associate { it.key to it.letter } +
-                syllables.associate { it.id to it.text }
-        }.orEmpty() + (LOCKED to if (isDeviceEnglish) "First learn the letter sounds." else "पहले अक्षरों की आवाज़ें सीखो")
+    /** Kept, since extracting the pairs is slow. Only the masteries are reloaded. */
+    private var cachedPairs: List<Pair<LetterSound, LetterSound>>? = null
 
-    private val isEnglishContent get() = alphabet?.language == Language.ENG
+    /** The clip saying [text], or else the text itself, to be spoken by the device's voice. */
+    private fun nameOf(text: String, soundIpa: String) = clips.find(text, soundIpa) ?: "$TEXT$text"
+    private fun nameOf(letterSound: LetterSound) = nameOf(letterSound.spokenLetters, letterSound.soundIpa)
+    private fun nameOf(syllable: Syllable) = nameOf(syllable.text, syllable.soundIpa)
+    private fun soundNames(syllable: Syllable) = arrayOf(nameOf(syllable.first), nameOf(syllable.second))
 
     /** Instructions follow the device locale: English, or Hindi for any other language. */
     private val isDeviceEnglish get() = Locale.getDefault().language == "en"
@@ -119,9 +125,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         return viewModelScope.launch {
             if (paused) return@launch
             for (name in names) {
-                if (name in clips) player.play(name) { mouth = it } else spokenText[name]?.let {
-                    val isEnglish = if (name == LOCKED) isDeviceEnglish else isEnglishContent
-                    speech.speak(it, if (isEnglish) Locale("en", "IN") else Locale("hi", "IN"))
+                when {
+                    name in clipNames -> player.play(name) { mouth = it }
+                    name == LOCKED -> {
+                        val text = if (isDeviceEnglish) "First learn the letter sounds." else "पहले अक्षरों की आवाज़ें सीखो"
+                        speech.speak(text, localeFor(text))
+                    }
+                    name.startsWith(TEXT) -> name.removePrefix(TEXT).let { speech.speak(it, localeFor(it)) }
                 }
                 delay(180)
             }
@@ -147,9 +157,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun load() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            val loaded = withContext(loaderDispatcher) { loadMasteredAlphabet(getApplication()) }
-            stars = store.stars(loaded.levels)
-            alphabet = loaded
+            val loaded = withContext(loaderDispatcher) {
+                val pairs = cachedPairs
+                    ?: loadLetterSoundPairs(getApplication()).also { cachedPairs = it.ifEmpty { null } }
+                loadMasteredSyllabary(getApplication(), pairs)
+            }
+            stars = store.stars(loaded.syllables)
+            syllabary = loaded
         }
     }
 
@@ -163,18 +177,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun sayHomeInstruction() {
-        play(if (alphabet?.levels?.isEmpty() == true) LOCKED else instruction("p_home"))
+        play(if (syllabary?.levels?.isEmpty() == true) LOCKED else instruction("p_home"))
     }
 
-    fun chooseLevel(level: Consonant) {
-        val alphabet = alphabet ?: return
-        val levels = alphabet.levels
+    fun chooseLevel(level: Level) {
+        val syllabary = syllabary ?: return
+        val levels = syllabary.levels
         if (isUnlocked(level, levels, stars)) {
-            lesson = Lesson(level, alphabet, store.weakSyllables(alphabet.syllables))
+            lesson = Lesson(level, syllabary, store.weakSyllables(syllabary.syllables))
             advance()
         } else {
-            // Say the letter which has to be learned first
-            play(levels[levels.indexOf(level) - 1].key)
+            // Say the syllable which has to be learned first
+            play(nameOf(levels[levels.indexOf(level) - 1].syllables.first()))
         }
     }
 
@@ -192,8 +206,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun introduce(turn: Turn) {
         val syllable = turn.step.syllable
         when (turn.step) {
-            is Step.Blend -> play(instruction("p_blend"), *syllable.soundKeys.toTypedArray())
-            is Step.Listen -> play(instruction("p_listen"), syllable.id)
+            is Step.Blend -> play(instruction("p_blend"), *soundNames(syllable))
+            is Step.Listen -> play(instruction("p_listen"), nameOf(syllable))
             is Step.Read -> play(instruction("p_read"))
         }
     }
@@ -202,26 +216,26 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val syllable = turn.step.syllable
         when (turn.step) {
             is Step.Blend -> if (turn.merged) sayBlend(syllable) else introduce(turn)
-            is Step.Listen -> if (turn.correct == null) play(syllable.id)
+            is Step.Listen -> if (turn.correct == null) play(nameOf(syllable))
             is Step.Read -> play(instruction("p_read"))
         }
     }
 
     fun sayBlend(syllable: Syllable) {
-        play(*syllable.soundKeys.toTypedArray(), syllable.id)
+        play(*soundNames(syllable), nameOf(syllable))
     }
 
     fun say(syllable: Syllable) {
-        play(syllable.id)
+        play(nameOf(syllable))
     }
 
-    fun tapSound(turn: Turn, isConsonant: Boolean) {
+    fun tapSound(turn: Turn, isFirst: Boolean) {
         if (turn.merging) return
         val syllable = turn.step.syllable
-        play(if (isConsonant) syllable.consonant.key else syllable.vowel.key)
-        if (isConsonant) turn.consonantHeard = true else turn.vowelHeard = true
+        play(nameOf(if (isFirst) syllable.first else syllable.second))
+        if (isFirst) turn.firstHeard = true else turn.secondHeard = true
         // Children who cannot drag yet can tap both sounds instead
-        if (turn.consonantHeard && turn.vowelHeard) {
+        if (turn.firstHeard && turn.secondHeard) {
             turnJob?.cancel()
             turnJob = viewModelScope.launch {
                 delay(1100)
@@ -239,7 +253,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             delay(300)
             turn.merged = true
             reportLearning(syllable)
-            val audio = play(*syllable.soundKeys.toTypedArray(), syllable.id, syllable.id)
+            val audio = play(*soundNames(syllable), nameOf(syllable), nameOf(syllable))
             audio.join()
             if (!audio.isCancelled) mood = Mood.HAPPY
         }
@@ -248,7 +262,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun pick(turn: Turn, choice: Syllable) {
         if (turn.correct != null) return
         turn.picked = choice
-        play(choice.id)
+        play(nameOf(choice))
     }
 
     fun answer(turn: Turn, choice: Syllable) {
@@ -266,7 +280,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (!correct) mood = Mood.OH
         turnJob = viewModelScope.launch {
             if (correct) {
-                play(question.syllable.id).join()
+                play(nameOf(question.syllable)).join()
                 mood = Mood.HAPPY
                 play(instruction(if (lesson.stepNumber % 3 == 0) "p_great" else "p_good")).join()
             } else {

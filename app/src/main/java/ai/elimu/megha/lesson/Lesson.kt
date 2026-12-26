@@ -35,8 +35,8 @@ sealed interface Step {
  * @param weak syllables from other levels which still need practice
  */
 class Lesson(
-    val level: Consonant,
-    private val alphabet: Alphabet,
+    val level: Level,
+    private val syllabary: Syllabary,
     weak: List<Syllable> = emptyList(),
     private val random: Random = Random.Default,
 ) {
@@ -44,10 +44,7 @@ class Lesson(
     private var started = 0
 
     /** The syllables taught in this level. Weak ones are picked first. */
-    val syllables: List<Syllable> = alphabet.vowels
-        .map { Syllable(level, it) }
-        .sortedByDescending { it in weak }
-        .take(MAX_SYLLABLES)
+    val syllables: List<Syllable> = level.syllables.sortedByDescending { it in weak }
 
     /** Number of check questions answered correctly on the first try. */
     var firstTryCorrect = 0
@@ -59,7 +56,7 @@ class Lesson(
             queue.add(Step.Listen(syllable))
             if (index > 0) queue.add(Step.Listen(syllables[random.nextInt(index)]))
         }
-        weak.filter { it.consonant != level }.shuffled(random).take(2).forEach { queue.add(Step.Read(it)) }
+        weak.filter { it !in level.syllables }.shuffled(random).take(2).forEach { queue.add(Step.Read(it)) }
         syllables.shuffled(random).forEach { queue.add(Step.Read(it, isCheck = true)) }
     }
 
@@ -83,23 +80,17 @@ class Lesson(
     }
 
     /**
-     * Up to three choices. The wrong ones share one sound with the answer, so both sounds must be read.
-     * There is no other consonant to choose until a second one has been mastered.
+     * Up to three choices. Where possible, the wrong ones share one letter-sound with the answer, so
+     * both letter-sounds must be read.
      */
     fun options(answer: Syllable): List<Syllable> {
-        val otherVowel = alphabet.vowels.filter { it != answer.vowel }.random(random)
-        // Consonants which sound the same (e.g. श and ष) cannot be told apart by ear
-        val otherConsonant = alphabet.consonants
-            .filter { it.soundIpa != answer.consonant.soundIpa }
-            .randomOrNull(random)
-        return listOfNotNull(
-            answer,
-            answer.copy(vowel = otherVowel),
-            otherConsonant?.let { answer.copy(consonant = it) },
-        ).shuffled(random)
-    }
-
-    private companion object {
-        const val MAX_SYLLABLES = 5
+        // Syllables which sound the same cannot be told apart by ear
+        val others = syllabary.syllables.filter { it.soundIpa != answer.soundIpa }.shuffled(random)
+        val similar = listOfNotNull(
+            others.firstOrNull { it.first == answer.first },
+            others.firstOrNull { it.second == answer.second },
+        )
+        val wrong = (similar + others).distinctBy { it.soundIpa }.take(2)
+        return (wrong + answer).shuffled(random)
     }
 }

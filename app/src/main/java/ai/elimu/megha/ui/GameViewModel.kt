@@ -4,14 +4,13 @@ import ai.elimu.analytics.utils.AssessmentEventUtil
 import ai.elimu.analytics.utils.LearningEventUtil
 import ai.elimu.megha.BuildConfig
 import ai.elimu.megha.ProgressStore
+import ai.elimu.megha.R
 import ai.elimu.megha.loadLetterSoundPairs
 import ai.elimu.megha.loadMasteredSyllabary
-import ai.elimu.megha.audio.ClipPlayer
-import ai.elimu.megha.audio.Clips
 import ai.elimu.megha.audio.MouthFrame
 import ai.elimu.megha.audio.Speech
-import ai.elimu.megha.audio.loadMouthTracks
 import ai.elimu.megha.audio.localeFor
+import ai.elimu.megha.audio.mouthShapes
 import ai.elimu.megha.lesson.Lesson
 import ai.elimu.megha.lesson.LetterSound
 import ai.elimu.megha.lesson.Level
@@ -25,6 +24,7 @@ import android.app.Application
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -37,7 +37,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
 
 enum class Mood { SMILE, HAPPY, OH }
 
@@ -67,14 +66,11 @@ sealed interface Screen {
     data class Finished(val syllables: List<Syllable>, val stars: Int) : Screen
 }
 
-private const val LOCKED = "locked"
-
-/** Marks a name as text to be spoken, not a clip. */
-private const val TEXT = "text:"
+/** Something to be spoken. Where [soundIpa] is given, the astronaut's mouth follows it. */
+private data class Utterance(val text: String, val soundIpa: String? = null)
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val store = ProgressStore(application)
-    private val player = ClipPlayer(application.assets, loadMouthTracks(application.assets))
 
     /** Null while loading. */
     var syllabary by mutableStateOf<Syllabary?>(null)
@@ -89,23 +85,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     private val speech = Speech(application)
-    private val clips = Clips(application.assets)
-    private val clipNames = application.assets.list("audio").orEmpty().map { it.removeSuffix(".ogg") }.toSet()
 
     /** Kept, since extracting the pairs is slow. Only the masteries are reloaded. */
     private var cachedPairs: List<Pair<LetterSound, LetterSound>>? = null
 
-    /** The clip saying [text], or else the text itself, to be spoken by the device's voice. */
-    private fun nameOf(text: String, soundIpa: String) = clips.find(text, soundIpa) ?: "$TEXT$text"
-    private fun nameOf(letterSound: LetterSound) = nameOf(letterSound.spokenLetters, letterSound.soundIpa)
-    private fun nameOf(syllable: Syllable) = nameOf(syllable.text, syllable.soundIpa)
-    private fun soundNames(syllable: Syllable) = arrayOf(nameOf(syllable.first), nameOf(syllable.second))
+    private fun utterance(letterSound: LetterSound) = Utterance(letterSound.spokenLetters, letterSound.soundIpa)
+    private fun utterance(syllable: Syllable) = Utterance(syllable.text, syllable.soundIpa)
+    private fun sounds(syllable: Syllable) = arrayOf(utterance(syllable.first), utterance(syllable.second))
 
-    /** Instructions follow the device locale: English, or Hindi for any other language. */
-    private val isDeviceEnglish get() = Locale.getDefault().language == "en"
-
-    /** Spoken instructions are recorded once per language. */
-    private fun instruction(name: String) = if (isDeviceEnglish) "eng_$name" else name
+    /** Instructions follow the device locale: English (values-en), or Hindi for any other language. */
+    private fun instruction(@StringRes id: Int) = Utterance(getApplication<Application>().getString(id))
 
     private var lesson: Lesson? = null
     private var audioJob: Job? = null
@@ -118,21 +107,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val loaderThread = HandlerThread("ContentLoader").apply { start() }
     private val loaderDispatcher = Handler(loaderThread.looper).asCoroutineDispatcher()
 
-    /** Plays clips in order, replacing whatever was playing. */
-    private fun play(vararg names: String): Job {
+    /** Speaks in order, replacing whatever was being spoken. */
+    private fun play(vararg utterances: Utterance): Job {
         audioJob?.cancel()
         mouth = null
         return viewModelScope.launch {
             if (paused) return@launch
-            for (name in names) {
-                when {
-                    name in clipNames -> player.play(name) { mouth = it }
-                    name == LOCKED -> {
-                        val text = if (isDeviceEnglish) "First learn the letter sounds." else "पहले अक्षरों की आवाज़ें सीखो"
-                        speech.speak(text, localeFor(text))
-                    }
-                    name.startsWith(TEXT) -> name.removePrefix(TEXT).let { speech.speak(it, localeFor(it)) }
-                }
+            for ((text, soundIpa) in utterances) {
+                val shapes = soundIpa?.let(::mouthShapes).orEmpty()
+                speech.speak(text, localeFor(text), shapes) { mouth = it }
                 delay(180)
             }
         }.also { audioJob = it }
@@ -177,7 +160,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun sayHomeInstruction() {
-        play(if (syllabary?.levels?.isEmpty() == true) LOCKED else instruction("p_home"))
+        play(if (syllabary?.levels?.isEmpty() == true) instruction(R.string.p_locked) else instruction(R.string.p_home))
     }
 
     fun chooseLevel(level: Level) {
@@ -188,7 +171,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             advance()
         } else {
             // Say the syllable which has to be learned first
-            play(nameOf(levels[levels.indexOf(level) - 1].syllables.first()))
+            play(utterance(levels[levels.indexOf(level) - 1].syllables.first()))
         }
     }
 
@@ -206,9 +189,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun introduce(turn: Turn) {
         val syllable = turn.step.syllable
         when (turn.step) {
-            is Step.Blend -> play(instruction("p_blend"), *soundNames(syllable))
-            is Step.Listen -> play(instruction("p_listen"), nameOf(syllable))
-            is Step.Read -> play(instruction("p_read"))
+            is Step.Blend -> play(instruction(R.string.p_blend), *sounds(syllable))
+            is Step.Listen -> play(instruction(R.string.p_listen), utterance(syllable))
+            is Step.Read -> play(instruction(R.string.p_read))
         }
     }
 
@@ -216,23 +199,23 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val syllable = turn.step.syllable
         when (turn.step) {
             is Step.Blend -> if (turn.merged) sayBlend(syllable) else introduce(turn)
-            is Step.Listen -> if (turn.correct == null) play(nameOf(syllable))
-            is Step.Read -> play(instruction("p_read"))
+            is Step.Listen -> if (turn.correct == null) play(utterance(syllable))
+            is Step.Read -> play(instruction(R.string.p_read))
         }
     }
 
     fun sayBlend(syllable: Syllable) {
-        play(*soundNames(syllable), nameOf(syllable))
+        play(*sounds(syllable), utterance(syllable))
     }
 
     fun say(syllable: Syllable) {
-        play(nameOf(syllable))
+        play(utterance(syllable))
     }
 
     fun tapSound(turn: Turn, isFirst: Boolean) {
         if (turn.merging) return
         val syllable = turn.step.syllable
-        play(nameOf(if (isFirst) syllable.first else syllable.second))
+        play(utterance(if (isFirst) syllable.first else syllable.second))
         if (isFirst) turn.firstHeard = true else turn.secondHeard = true
         // Children who cannot drag yet can tap both sounds instead
         if (turn.firstHeard && turn.secondHeard) {
@@ -253,7 +236,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             delay(300)
             turn.merged = true
             reportLearning(syllable)
-            val audio = play(*soundNames(syllable), nameOf(syllable), nameOf(syllable))
+            val audio = play(*sounds(syllable), utterance(syllable), utterance(syllable))
             audio.join()
             if (!audio.isCancelled) mood = Mood.HAPPY
         }
@@ -262,7 +245,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun pick(turn: Turn, choice: Syllable) {
         if (turn.correct != null) return
         turn.picked = choice
-        play(nameOf(choice))
+        play(utterance(choice))
     }
 
     fun answer(turn: Turn, choice: Syllable) {
@@ -280,11 +263,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (!correct) mood = Mood.OH
         turnJob = viewModelScope.launch {
             if (correct) {
-                play(nameOf(question.syllable)).join()
+                play(utterance(question.syllable)).join()
                 mood = Mood.HAPPY
-                play(instruction(if (lesson.stepNumber % 3 == 0) "p_great" else "p_good")).join()
+                play(instruction(if (lesson.stepNumber % 3 == 0) R.string.p_great else R.string.p_good)).join()
             } else {
-                play(instruction("p_again")).join()
+                play(instruction(R.string.p_again)).join()
             }
             delay(400)
             advance()
@@ -319,6 +302,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         this.lesson = null
         mood = Mood.HAPPY
         screen = Screen.Finished(lesson.syllables, earned)
-        play(instruction("p_great"), instruction("p_tell"))
+        play(instruction(R.string.p_great), instruction(R.string.p_tell))
     }
 }

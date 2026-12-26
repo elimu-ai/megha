@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="p_blend">दोनों को पास लाओ, और आवाज़ें जोड़ो।</string>
+    <string name="p_listen">सुनो, और सही अक्षर छुओ।</string>
+    <string name="p_read">पढ़ो। फिर सही आवाज़ चुनो, और हरा बटन दबाओ।</string>
+    <string name="p_good">शाबाश!</string>
+    <string name="p_great">बहुत बढ़िया!</string>
+    <string name="p_again">कोई बात नहीं। फिर से जोड़ते हैं।</string>
+    <string name="p_home">एक अक्षर चुनो।</string>
+    <string name="p_tell">अब ये अक्षर किसी को पढ़कर सुनाओ।</string>
+    <string name="p_locked">पहले अक्षरों की आवाज़ें सीखो</string>
+</resources>

@@ -85,9 +85,12 @@ private fun Choice(turn: Turn, option: Syllable, onClick: () -> Unit, content: @
     LaunchedEffect(wrong) {
         if (wrong) {
             shake.animateTo(0f, keyframes {
-                durationMillis = 400
-                -8f at 100
-                8f at 300
+                durationMillis = 500
+                -16f at 60
+                16f at 160
+                -12f at 260
+                12f at 350
+                -6f at 430
             })
         }
     }

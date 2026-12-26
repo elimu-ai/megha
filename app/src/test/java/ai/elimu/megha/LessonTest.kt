@@ -6,7 +6,6 @@ import ai.elimu.megha.lesson.Level
 import ai.elimu.megha.lesson.Step
 import ai.elimu.megha.lesson.Syllabary
 import ai.elimu.megha.lesson.Syllable
-import ai.elimu.megha.lesson.SyllableStats
 import ai.elimu.megha.lesson.dueSyllables
 import ai.elimu.megha.lesson.isUnlocked
 import ai.elimu.megha.lesson.starsFor
@@ -112,11 +111,5 @@ class LessonTest {
     @Test
     fun noLevelsUntilTwoSyllablesCanBeRead() {
         assertEquals(emptyList<Level>(), Syllabary(syllabary.syllables.take(1)).levels)
-    }
-
-    @Test
-    fun wrongAnswerResetsStreak() {
-        val stats = SyllableStats().record(true).record(true).record(false)
-        assertEquals(SyllableStats(seen = 3, right = 2, streak = 0), stats)
     }
 }

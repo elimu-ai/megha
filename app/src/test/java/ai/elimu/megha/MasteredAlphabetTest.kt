@@ -1,6 +1,7 @@
 package ai.elimu.megha
 
 import ai.elimu.megha.lesson.LetterSound
+import ai.elimu.megha.lesson.contentLanguage
 import ai.elimu.megha.lesson.isMastered
 import ai.elimu.megha.lesson.masteredAlphabet
 import ai.elimu.model.v2.enums.Language
@@ -55,6 +56,12 @@ class MasteredAlphabetTest {
         val alphabet = masteredAlphabet(english, Language.ENG) { true }
         assertTrue(alphabet.consonants.isEmpty())
         assertTrue(alphabet.vowels.isEmpty())
+    }
+
+    @Test
+    fun contentLanguageComesFromTheScriptOfTheLetters() {
+        assertEquals(Language.HIN, contentLanguage(content))
+        assertEquals(Language.ENG, contentLanguage(listOf(LetterSound(1, "m", "m", 1))))
     }
 
     @Test

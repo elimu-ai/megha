@@ -91,12 +91,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             consonants.associate { it.key to it.letter } +
                 vowels.associate { it.key to it.letter } +
                 syllables.associate { it.id to it.text }
-        }.orEmpty() + (LOCKED to if (isEnglish) "First learn the letter sounds." else "पहले अक्षरों की आवाज़ें सीखो")
+        }.orEmpty() + (LOCKED to if (isDeviceEnglish) "First learn the letter sounds." else "पहले अक्षरों की आवाज़ें सीखो")
 
-    private val isEnglish get() = alphabet?.language == Language.ENG
+    private val isEnglishContent get() = alphabet?.language == Language.ENG
+
+    /** Instructions follow the device locale: English, or Hindi for any other language. */
+    private val isDeviceEnglish get() = Locale.getDefault().language == "en"
 
     /** Spoken instructions are recorded once per language. */
-    private fun instruction(name: String) = if (isEnglish) "eng_$name" else name
+    private fun instruction(name: String) = if (isDeviceEnglish) "eng_$name" else name
 
     private var lesson: Lesson? = null
     private var audioJob: Job? = null
@@ -117,6 +120,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             if (paused) return@launch
             for (name in names) {
                 if (name in clips) player.play(name) { mouth = it } else spokenText[name]?.let {
+                    val isEnglish = if (name == LOCKED) isDeviceEnglish else isEnglishContent
                     speech.speak(it, if (isEnglish) Locale("en", "IN") else Locale("hi", "IN"))
                 }
                 delay(180)

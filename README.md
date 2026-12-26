@@ -1,6 +1,6 @@
 # Megha (`ai.elimu.megha`)
 
-An offline Android game for learning to read Hindi or English syllables by blending two sounds, e.g. म + आ = मा or a + m = am. The language is the one selected in the Content Provider.
+An offline Android game for learning to read Hindi or English syllables by blending two sounds, e.g. म + आ = मा or a + m = am. Whether the syllables are Hindi or English depends on the letters in the Content Provider. Spoken instructions follow the device locale (English, or Hindi for any other language).
 
 - Syllables are built from the letter-sounds in the [Content Provider](https://github.com/elimu-ai/content-provider) which the child has mastered (the two most recent letter identification assessments in [Analytics](https://github.com/elimu-ai/analytics) were correct). One level per consonant, with up to five vowels. English is blended vowel first, using the five short vowels and the consonants which keep their sound at the end of a syllable.
 - Each level: blend the two sounds, find the syllable you hear, then read a syllable and pick its sound.

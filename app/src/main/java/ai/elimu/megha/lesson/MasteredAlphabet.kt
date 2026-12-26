@@ -35,6 +35,12 @@ private val ENGLISH_CONSONANTS = mapOf(
     "t" to setOf("t"), "v" to setOf("v"), "z" to setOf("z"),
 )
 
+private val DEVANAGARI = Regex("[\u0900-\u097F]")
+
+/** Hindi content is written in Devanagari. Other content is treated as English. */
+fun contentLanguage(letterSounds: List<LetterSound>) =
+    if (letterSounds.any { DEVANAGARI.containsMatchIn(it.letters) }) Language.HIN else Language.ENG
+
 /**
  * A syllable can be read only after the letter-sounds within it have been mastered. A vowel is
  * included once all of its forms in the content (independent letter and matra) are mastered.

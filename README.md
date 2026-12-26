@@ -4,6 +4,7 @@ An offline Android game for learning to read syllables by blending two sounds, e
 
 - Syllables are the pairs of adjacent letter-sounds within the words of the [Content Provider](https://github.com/elimu-ai/content-provider), taught in order of how often they occur (the usage counts of the words, as in [Kukariri](https://github.com/elimu-ai/kukariri)).
 - A pair is taught once the child has mastered both letter-sounds (the two most recent letter identification assessments in [Analytics](https://github.com/elimu-ai/analytics) were correct). Five syllables per level.
+- Syllables with a recall probability below 80% (calculated from their assessment events) are reviewed before the chosen level is taught, at most five per lesson and once per sitting.
 - Each level: blend the two sounds, find the syllable you hear, then read a syllable and pick its sound.
 - An astronaut's mouth follows each sound and syllable.
 - Progress is stored on the device. Each blend is reported to Analytics as a literacy learning event, and first answers to listening questions and reading checks as assessment events.

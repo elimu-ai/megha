@@ -30,34 +30,38 @@ sealed interface Step {
 }
 
 /**
- * The steps of one level.
+ * The steps of one lesson. Reviews come first, and are asked without being taught again. Any
+ * remaining places are filled with the syllables of the chosen level.
  *
- * @param weak syllables from other levels which still need practice
+ * @param reviews syllables which are due for review, most important first
  */
 class Lesson(
-    val level: Level,
+    level: Level,
     private val syllabary: Syllabary,
-    weak: List<Syllable> = emptyList(),
+    reviews: List<Syllable> = emptyList(),
     private val random: Random = Random.Default,
 ) {
     private val queue = ArrayDeque<Step>()
     private var started = 0
 
-    /** The syllables taught in this level. Weak ones are picked first. */
-    val syllables: List<Syllable> = level.syllables.sortedByDescending { it in weak }
+    private val reviewed = reviews.take(SYLLABLES_PER_LESSON)
+
+    /** The syllables taught or reviewed in this lesson. */
+    val syllables: List<Syllable> = (reviewed + level.syllables).distinct().take(SYLLABLES_PER_LESSON)
 
     /** Number of check questions answered correctly on the first try. */
     var firstTryCorrect = 0
         private set
 
     init {
-        syllables.forEachIndexed { index, syllable ->
+        reviewed.shuffled(random).forEach { queue.add(Step.Read(it, isCheck = true)) }
+        val taught = syllables - reviewed.toSet()
+        taught.forEachIndexed { index, syllable ->
             queue.add(Step.Blend(syllable))
             queue.add(Step.Listen(syllable))
-            if (index > 0) queue.add(Step.Listen(syllables[random.nextInt(index)]))
+            if (index > 0) queue.add(Step.Listen(taught[random.nextInt(index)]))
         }
-        weak.filter { it !in level.syllables }.shuffled(random).take(2).forEach { queue.add(Step.Read(it)) }
-        syllables.shuffled(random).forEach { queue.add(Step.Read(it, isCheck = true)) }
+        taught.shuffled(random).forEach { queue.add(Step.Read(it, isCheck = true)) }
     }
 
     /** How far through the level the current step is, from 0 to 1. */

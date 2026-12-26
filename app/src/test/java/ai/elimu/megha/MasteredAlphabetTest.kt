@@ -3,6 +3,7 @@ package ai.elimu.megha
 import ai.elimu.megha.lesson.LetterSound
 import ai.elimu.megha.lesson.isMastered
 import ai.elimu.megha.lesson.masteredAlphabet
+import ai.elimu.model.v2.enums.Language
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,6 +35,24 @@ class MasteredAlphabetTest {
     @Test
     fun inherentVowelAndConjunctsAreSkipped() {
         val alphabet = alphabet("अ", "क्ष")
+        assertTrue(alphabet.consonants.isEmpty())
+        assertTrue(alphabet.vowels.isEmpty())
+    }
+
+    @Test
+    fun englishSyllablesAreReadVowelFirst() {
+        val english = listOf(LetterSound(1, "m", "m", 2), LetterSound(2, "a", "æ", 1))
+        val syllable = masteredAlphabet(english, Language.ENG) { true }.syllables.single()
+        assertEquals("am", syllable.text)
+        assertEquals("eng_am", syllable.id)
+        assertEquals(listOf("eng_a", "eng_m"), syllable.soundKeys)
+        assertEquals(listOf(2L, 1L), syllable.letterSoundIds)
+    }
+
+    @Test
+    fun onlyShortVowelsAndFinalConsonantsAreBlendedInEnglish() {
+        val english = listOf(LetterSound(1, "a", "eɪ", 3), LetterSound(2, "r", "r", 2), LetterSound(3, "s", "z", 1))
+        val alphabet = masteredAlphabet(english, Language.ENG) { true }
         assertTrue(alphabet.consonants.isEmpty())
         assertTrue(alphabet.vowels.isEmpty())
     }

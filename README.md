@@ -10,7 +10,7 @@ An offline Android game for learning to read syllables by blending two sounds, e
 
 ## Requirements
 
-The Content Provider and Analytics apps. Until two syllables can be read, the game stays locked. Syllables without a bundled clip need a Hindi or English text-to-speech voice (install it for offline use).
+The Content Provider and Analytics apps. Until two syllables can be read, the game stays locked. All sounds and instructions are spoken by the device's text-to-speech engine, so it needs a voice for the language of the content (e.g. Hindi), installed for offline use.
 
 ## Build
 
@@ -28,14 +28,13 @@ It needs the secrets `SIGN_ANDROID_KEY` (the keystore, base64 encoded), `SIGN_AN
 
 ## Regenerating assets
 
-The text and sound of each bundled clip are listed in `app/src/main/assets/clips.json`. Regenerating needs `espeak-ng`, `ffmpeg`, and Python with Pillow, NumPy and OpenCV.
+Regenerating needs Python with Pillow, NumPy and OpenCV.
 
-    python3 make_audio.py   # app/src/main/assets/audio/*.ogg
-    python3 make_mouth.py   # mouth timings and the mouthless astronaut (run after make_audio.py)
+    python3 make_mouth.py   # the mouthless astronaut
     python3 make_art.py     # background and icon
 
 ## Before release
 
-- **Audio** is synthetic. Have Hindi and English speakers check it, or replace it with recordings (same file names).
+- **Speech** comes from the device's text-to-speech voice, which may say a letter's name, or add a vowel to a consonant, instead of its sound. Have Hindi and English speakers check it on the deployment devices.
 - **Astronaut illustration** (`app/src/main/res/drawable-nodpi/astronaut*.png`, and the icon made from it): the source and license are not yet confirmed. Do not assume the MIT license covers it.
 - **Font** `app/src/main/res/font/noto_sans_devanagari_bold.ttf` is Noto Sans Devanagari, under the SIL Open Font License (`app/src/main/assets/OFL.txt`).

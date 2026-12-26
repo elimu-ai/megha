@@ -18,6 +18,7 @@ import ai.elimu.megha.lesson.Level
 import ai.elimu.megha.lesson.Step
 import ai.elimu.megha.lesson.Syllabary
 import ai.elimu.megha.lesson.Syllable
+import ai.elimu.megha.lesson.dueSyllables
 import ai.elimu.megha.lesson.isUnlocked
 import ai.elimu.megha.lesson.starsFor
 import ai.elimu.model.v2.enums.content.LiteracySkill
@@ -38,6 +39,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** After a break this long, syllables asked before it can be reviewed again. */
+private const val NEW_SITTING_AFTER_MS = 30 * 60 * 1000L
 
 enum class Mood { SMILE, HAPPY, OH }
 
@@ -90,6 +94,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     /** Of the syllables which have been assessed. */
     private var recall = emptyMap<Syllable, Float>()
 
+    /** Syllables asked in this sitting. */
+    private val asked = mutableSetOf<Syllable>()
+    private var pausedAtMs: Long? = null
+
     /** Kept, since extracting the pairs is slow. Only the masteries are reloaded. */
     private var cachedPairs: List<Pair<LetterSound, LetterSound>>? = null
 
@@ -132,11 +140,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun pause() {
         paused = true
+        pausedAtMs = SystemClock.elapsedRealtime()
         audioJob?.cancel()
     }
 
     fun resume() {
         paused = false
+        pausedAtMs?.let { if (SystemClock.elapsedRealtime() - it >= NEW_SITTING_AFTER_MS) asked.clear() }
         // The child may have mastered more letter-sounds in another app
         if (screen == Screen.Home) load()
     }
@@ -173,7 +183,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val syllabary = syllabary ?: return
         val levels = syllabary.levels
         if (isUnlocked(level, levels, stars)) {
-            lesson = Lesson(level, syllabary, store.weakSyllables(syllabary.syllables))
+            lesson = Lesson(level, syllabary, dueSyllables(syllabary.syllables, recall, asked))
             advance()
         } else {
             // Say the syllable which has to be learned first
@@ -259,7 +269,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val question = turn.step as? Step.Question ?: return
         if (turn.correct != null) return
         val correct = choice == question.syllable
-        if (!question.isRetry) store.record(question.syllable, correct)
+        asked += question.syllable
         // Only first tries of listening questions and reading checks are assessments
         val isAssessment = question is Step.Listen || (question is Step.Read && question.isCheck)
         if (isAssessment && !question.isRetry) reportAssessment(turn, correct)
@@ -304,7 +314,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun finish(lesson: Lesson) {
         val earned = starsFor(lesson.firstTryCorrect, lesson.syllables.size)
-        store.saveStars(lesson.level, earned)
+        store.saveStars(Level(lesson.syllables), earned)
         this.lesson = null
         mood = Mood.HAPPY
         screen = Screen.Finished(lesson.syllables, earned)

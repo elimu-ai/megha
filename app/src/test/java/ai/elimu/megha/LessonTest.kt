@@ -7,6 +7,7 @@ import ai.elimu.megha.lesson.Step
 import ai.elimu.megha.lesson.Syllabary
 import ai.elimu.megha.lesson.Syllable
 import ai.elimu.megha.lesson.SyllableStats
+import ai.elimu.megha.lesson.dueSyllables
 import ai.elimu.megha.lesson.isUnlocked
 import ai.elimu.megha.lesson.starsFor
 import org.junit.Assert.assertEquals
@@ -34,10 +35,27 @@ class LessonTest {
     }
 
     @Test
-    fun atMostTwoWeakSyllablesFromOtherLevelsAreReviewed() {
-        val weak = ma.syllables.take(3)
-        val steps = steps(Lesson(na, syllabary, weak, Random(1)))
-        assertEquals(2, steps.count { it is Step.Read && !it.isCheck })
+    fun reviewsAreAskedFirstWithoutBeingTaught() {
+        val reviews = ma.syllables.take(2)
+        val lesson = Lesson(na, syllabary, reviews, Random(1))
+        val steps = steps(lesson)
+        assertEquals(reviews.toSet(), steps.take(2).map { (it as Step.Read).syllable }.toSet())
+        assertTrue(steps.drop(2).none { it.syllable in reviews && it !is Step.Read })
+        assertEquals(reviews + na.syllables.take(3), lesson.syllables)
+    }
+
+    @Test
+    fun fullReviewLessonTeachesNothingNew() {
+        val steps = steps(Lesson(na, syllabary, syllabary.syllables.take(8), Random(1)))
+        assertEquals(5, steps.size)
+        assertTrue(steps.all { it is Step.Read && it.isCheck })
+    }
+
+    @Test
+    fun dueSyllablesAreBelowTheThresholdAndNotYetAsked() {
+        val (low, atThreshold, alreadyAsked, new) = ma.syllables
+        val recall = mapOf(low to 0.79f, atThreshold to 0.8f, alreadyAsked to 0f)
+        assertEquals(listOf(low), dueSyllables(listOf(low, atThreshold, alreadyAsked, new), recall, setOf(alreadyAsked)))
     }
 
     @Test

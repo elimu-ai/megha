@@ -5,7 +5,7 @@ An offline Android game for learning to read Hindi syllables by blending two sou
 - Syllables are built from the letter-sounds in the [Content Provider](https://github.com/elimu-ai/content-provider) which the child has mastered (the two most recent letter identification assessments in [Analytics](https://github.com/elimu-ai/analytics) were correct). One level per consonant, with up to five vowels.
 - Each level: blend the two sounds, find the syllable you hear, then read a syllable and pick its sound.
 - An astronaut's mouth follows each sound and syllable.
-- Progress is stored on the device only. Learning events are not yet reported to Analytics.
+- Progress is stored on the device. Each blend is reported to Analytics as a literacy learning event, and first answers to listening questions and reading checks as assessment events.
 
 ## Requirements
 

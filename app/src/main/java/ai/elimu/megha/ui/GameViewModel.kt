@@ -1,6 +1,7 @@
 package ai.elimu.megha.ui
 
 import ai.elimu.analytics.utils.AssessmentEventUtil
+import ai.elimu.analytics.utils.LearningEventUtil
 import ai.elimu.megha.BuildConfig
 import ai.elimu.megha.ProgressStore
 import ai.elimu.megha.loadMasteredAlphabet
@@ -224,6 +225,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         turnJob = viewModelScope.launch {
             delay(300)
             turn.merged = true
+            reportLearning(syllable)
             val audio = play(syllable.consonant.key, syllable.vowel.key, syllable.id, syllable.id)
             audio.join()
             if (!audio.isCancelled) mood = Mood.HAPPY
@@ -260,6 +262,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             delay(400)
             advance()
         }
+    }
+
+    private fun reportLearning(syllable: Syllable) {
+        val letterSoundIds = JSONArray(syllable.letterSoundIds)
+        LearningEventUtil.reportLiteracyLearningEvent(
+            literacySkill = LiteracySkill.SYLLABLE_NAMING,
+            additionalData = JSONObject().put("letter_sound_ids", letterSoundIds),
+            context = getApplication(),
+            analyticsApplicationId = BuildConfig.ANALYTICS_APPLICATION_ID,
+        )
     }
 
     private fun report(turn: Turn, correct: Boolean) {

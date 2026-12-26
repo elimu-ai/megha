@@ -2,10 +2,12 @@ package ai.elimu.megha
 
 import ai.elimu.analytics.utils.EventProviderUtil
 import ai.elimu.content_provider.utils.ContentProviderUtil
+import ai.elimu.content_provider.utils.LanguageUtils
 import ai.elimu.megha.lesson.Alphabet
 import ai.elimu.megha.lesson.LetterSound
 import ai.elimu.megha.lesson.isMastered
 import ai.elimu.megha.lesson.masteredAlphabet
+import ai.elimu.model.v2.enums.Language
 import ai.elimu.model.v2.enums.analytics.ContentType
 import ai.elimu.model.v2.enums.content.LiteracySkill
 import android.content.Context
@@ -21,6 +23,8 @@ fun loadMasteredAlphabet(context: Context): Alphabet {
     if (context.packageManager.resolveContentProvider(authority, 0) == null) return empty
 
     return try {
+        val language = LanguageUtils.getLanguage(context, BuildConfig.CONTENT_PROVIDER_APPLICATION_ID)
+            ?: Language.HIN
         val letterSounds = ContentProviderUtil
             .getAllLetterSoundGsons(context, BuildConfig.CONTENT_PROVIDER_APPLICATION_ID)
             .map { gson ->
@@ -31,7 +35,7 @@ fun loadMasteredAlphabet(context: Context): Alphabet {
                     usageCount = gson.usageCount ?: 0,
                 )
             }
-        masteredAlphabet(letterSounds) { letterSound ->
+        masteredAlphabet(letterSounds, language) { letterSound ->
             val events = EventProviderUtil.getLiteracyAssessmentEventGsons(
                 literacySkill = LiteracySkill.LETTER_IDENTIFICATION,
                 contentIds = listOf(letterSound.id),

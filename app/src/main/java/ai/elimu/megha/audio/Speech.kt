@@ -9,7 +9,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.Locale
 import kotlin.coroutines.resume
 
-/** Speaks text for which no audio clip is bundled, using the device's Hindi voice. */
+/** Speaks text for which no audio clip is bundled, using the device's voice for that language. */
 class Speech(context: Context) {
     private val ready = CompletableDeferred<Boolean>()
     private val engine = TextToSpeech(context) { ready.complete(it == TextToSpeech.SUCCESS) }
@@ -26,9 +26,9 @@ class Speech(context: Context) {
     }
 
     /** Returns when the text has been spoken. Cancelling stops the voice. */
-    suspend fun speak(text: String) {
+    suspend fun speak(text: String, locale: Locale) {
         if (!ready.await()) return
-        engine.language = Locale("hi", "IN")
+        engine.language = locale
         suspendCancellableCoroutine { waiting ->
             continuation = waiting
             waiting.invokeOnCancellation { engine.stop() }

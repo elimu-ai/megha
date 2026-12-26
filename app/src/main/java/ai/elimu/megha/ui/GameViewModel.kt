@@ -16,6 +16,7 @@ import ai.elimu.megha.lesson.Step
 import ai.elimu.megha.lesson.Syllable
 import ai.elimu.megha.lesson.isUnlocked
 import ai.elimu.megha.lesson.starsFor
+import ai.elimu.model.v2.enums.Language
 import ai.elimu.model.v2.enums.content.LiteracySkill
 import android.app.Application
 import android.os.Handler
@@ -33,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 enum class Mood { SMILE, HAPPY, OH }
 
@@ -89,7 +91,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             consonants.associate { it.key to it.letter } +
                 vowels.associate { it.key to it.letter } +
                 syllables.associate { it.id to it.text }
-        }.orEmpty() + (LOCKED to "पहले अक्षरों की आवाज़ें सीखो")
+        }.orEmpty() + (LOCKED to if (isEnglish) "First learn the letter sounds." else "पहले अक्षरों की आवाज़ें सीखो")
+
+    private val isEnglish get() = alphabet?.language == Language.ENG
+
+    /** Spoken instructions are recorded once per language. */
+    private fun instruction(name: String) = if (isEnglish) "eng_$name" else name
 
     private var lesson: Lesson? = null
     private var audioJob: Job? = null
@@ -109,7 +116,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         return viewModelScope.launch {
             if (paused) return@launch
             for (name in names) {
-                if (name in clips) player.play(name) { mouth = it } else spokenText[name]?.let { speech.speak(it) }
+                if (name in clips) player.play(name) { mouth = it } else spokenText[name]?.let {
+                    speech.speak(it, if (isEnglish) Locale("en", "IN") else Locale("hi", "IN"))
+                }
                 delay(180)
             }
         }.also { audioJob = it }
@@ -150,7 +159,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun sayHomeInstruction() {
-        play(if (alphabet?.levels?.isEmpty() == true) LOCKED else "p_home")
+        play(if (alphabet?.levels?.isEmpty() == true) LOCKED else instruction("p_home"))
     }
 
     fun chooseLevel(level: Consonant) {
@@ -179,9 +188,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun introduce(turn: Turn) {
         val syllable = turn.step.syllable
         when (turn.step) {
-            is Step.Blend -> play("p_blend", *syllable.soundKeys.toTypedArray())
-            is Step.Listen -> play("p_listen", syllable.id)
-            is Step.Read -> play("p_read")
+            is Step.Blend -> play(instruction("p_blend"), *syllable.soundKeys.toTypedArray())
+            is Step.Listen -> play(instruction("p_listen"), syllable.id)
+            is Step.Read -> play(instruction("p_read"))
         }
     }
 
@@ -190,7 +199,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         when (turn.step) {
             is Step.Blend -> if (turn.merged) sayBlend(syllable) else introduce(turn)
             is Step.Listen -> if (turn.correct == null) play(syllable.id)
-            is Step.Read -> play("p_read")
+            is Step.Read -> play(instruction("p_read"))
         }
     }
 
@@ -255,9 +264,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             if (correct) {
                 play(question.syllable.id).join()
                 mood = Mood.HAPPY
-                play(if (lesson.stepNumber % 3 == 0) "p_great" else "p_good").join()
+                play(instruction(if (lesson.stepNumber % 3 == 0) "p_great" else "p_good")).join()
             } else {
-                play("p_again").join()
+                play(instruction("p_again")).join()
             }
             delay(400)
             advance()
@@ -292,6 +301,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         this.lesson = null
         mood = Mood.HAPPY
         screen = Screen.Finished(lesson.syllables, earned)
-        play("p_great", "p_tell")
+        play(instruction("p_great"), instruction("p_tell"))
     }
 }

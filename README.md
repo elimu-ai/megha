@@ -1,15 +1,15 @@
 # Megha (`ai.elimu.megha`)
 
-An offline Android game for learning to read Hindi syllables by blending two sounds, e.g. म + आ = मा.
+An offline Android game for learning to read Hindi or English syllables by blending two sounds, e.g. म + आ = मा or a + m = am. The language is the one selected in the Content Provider.
 
-- Syllables are built from the letter-sounds in the [Content Provider](https://github.com/elimu-ai/content-provider) which the child has mastered (the two most recent letter identification assessments in [Analytics](https://github.com/elimu-ai/analytics) were correct). One level per consonant, with up to five vowels.
+- Syllables are built from the letter-sounds in the [Content Provider](https://github.com/elimu-ai/content-provider) which the child has mastered (the two most recent letter identification assessments in [Analytics](https://github.com/elimu-ai/analytics) were correct). One level per consonant, with up to five vowels. English is blended vowel first, using the five short vowels and the consonants which keep their sound at the end of a syllable.
 - Each level: blend the two sounds, find the syllable you hear, then read a syllable and pick its sound.
 - An astronaut's mouth follows each sound and syllable.
 - Progress is stored on the device. Each blend is reported to Analytics as a literacy learning event, and first answers to listening questions and reading checks as assessment events.
 
 ## Requirements
 
-The Content Provider and Analytics apps. Until a consonant and two vowels have been mastered, the game stays locked. Syllables without a bundled clip need a Hindi text-to-speech voice (install it for offline use).
+The Content Provider and Analytics apps. Until a consonant and two vowels have been mastered, the game stays locked. Syllables without a bundled clip need a Hindi or English text-to-speech voice (install it for offline use).
 
 ## Build
 
@@ -35,6 +35,6 @@ Needs `espeak-ng`, `ffmpeg`, and Python with Pillow, NumPy and OpenCV.
 
 ## Before release
 
-- **Audio** is synthetic. Have a Hindi speaker check it, or replace it with recordings (same file names).
+- **Audio** is synthetic. Have Hindi and English speakers check it, or replace it with recordings (same file names).
 - **Astronaut illustration** (`app/src/main/res/drawable-nodpi/astronaut*.png`, and the icon made from it): the source and license are not yet confirmed. Do not assume the MIT license covers it.
 - **Font** `app/src/main/res/font/noto_sans_devanagari_bold.ttf` is Noto Sans Devanagari, under the SIL Open Font License (`app/src/main/assets/OFL.txt`).

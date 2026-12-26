@@ -17,10 +17,10 @@ def pcm(n):
 def loud(x):
     e=np.array([np.sqrt(np.mean(x[i:i+HOP]**2)) for i in range(0,len(x),HOP)])
     return [round(float(v),1) for v in np.clip(e/(np.percentile(e,95)+1e-9),0,1)]
-def vowel_start(x):
+def vowel_start(x, latest=.55):
     """where the spectrum changes most = consonant turns into vowel"""
     H=220; S=np.array([np.log1p(np.abs(np.fft.rfft(x[i:i+512]*np.hanning(512)))) for i in range(0,len(x)-512,H)])
-    lo,hi=4,int(len(S)*.55)
+    lo,hi=4,int(len(S)*latest)
     d=[np.linalg.norm(S[i:i+5].mean(0)-S[max(0,i-5):i].mean(0)) for i in range(lo,hi)]
     return round((lo+int(np.argmax(d))+1)*H/R,2)
 C=['m','n','s','l','r']; V=['aa','ii','uu','e','o']; T={}
@@ -28,5 +28,13 @@ for n in C+V: T[n]=[[0,n]],loud(pcm(n))
 for c in C:
     for v in V:
         x=pcm(f'{c}_{v}'); T[f'{c}_{v}']=[[0,c],[vowel_start(x),v]],loud(x)
+# English is vowel first, and reuses the closest mouth shape
+EC=dict(b='m',p='m',m='m',f='s',v='s',s='s',z='s',d='n',t='n',n='n',g='n',k='n',l='l')
+EV=dict(a='aa',e='e',i='ii',o='o',u='aa')
+for c,shape in EC.items(): T['eng_'+c]=[[0,shape]],loud(pcm('eng_'+c))
+for v,shape in EV.items():
+    T['eng_'+v]=[[0,shape]],loud(pcm('eng_'+v))
+    for c,end in EC.items():
+        x=pcm(f'eng_{v}{c}'); T[f'eng_{v}{c}']=[[0,shape],[vowel_start(x,.85),end]],loud(x)
 open('app/src/main/assets/mouth.json','w').write(json.dumps(T,separators=(',',':'))+'\n')
-print({k:v[0][1][0] for k,v in T.items() if '_' in k})
+print({k:v[0][1][0] for k,v in T.items() if '_' in k and not k.startswith('eng')})

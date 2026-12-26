@@ -11,9 +11,11 @@ import ai.elimu.megha.lesson.pairsByFrequency
 import ai.elimu.megha.lesson.withSpokenLetters
 import ai.elimu.model.v2.enums.analytics.ContentType
 import ai.elimu.model.v2.enums.content.LiteracySkill
+import ai.elimu.model.v2.srs.SpacedRepetitionHelper
 import android.content.Context
 import android.util.Log
 import android.net.Uri
+import java.util.Calendar
 
 private const val PROVIDER_APPLICATION_ID = BuildConfig.CONTENT_PROVIDER_APPLICATION_ID
 
@@ -85,4 +87,26 @@ fun loadMasteredSyllabary(context: Context, pairs: List<Pair<LetterSound, Letter
 } catch (e: Exception) {
     Log.e("ContentLoader", "Failed to load masteries", e)
     Syllabary(emptyList())
+}
+
+/**
+ * The probability that each syllable can still be recalled. Syllables which have never been assessed
+ * are left out.
+ */
+fun loadRecallProbabilities(context: Context, syllables: List<Syllable>): Map<Syllable, Float> = try {
+    val now = Calendar.getInstance()
+    syllables.mapNotNull { syllable ->
+        // Most recent first, as expected by SpacedRepetitionHelper
+        val events = EventProviderUtil.getLiteracyAssessmentEventGsons(
+            literacySkill = LiteracySkill.SYLLABLE_NAMING,
+            contentIds = syllable.letterSoundIds,
+            contentType = ContentType.LETTER_SOUND,
+            context = context,
+            analyticsApplicationId = BuildConfig.ANALYTICS_APPLICATION_ID,
+        )
+        if (events.isEmpty()) null else syllable to SpacedRepetitionHelper.getRecallProbability(events, now)
+    }.toMap()
+} catch (e: Exception) {
+    Log.e("ContentLoader", "Failed to load recall probabilities", e)
+    emptyMap()
 }

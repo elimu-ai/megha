@@ -7,6 +7,7 @@ import ai.elimu.megha.ProgressStore
 import ai.elimu.megha.R
 import ai.elimu.megha.loadLetterSoundPairs
 import ai.elimu.megha.loadMasteredSyllabary
+import ai.elimu.megha.loadRecallProbabilities
 import ai.elimu.megha.audio.MouthFrame
 import ai.elimu.megha.audio.Speech
 import ai.elimu.megha.audio.localeFor
@@ -86,6 +87,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val speech = Speech(application)
 
+    /** Of the syllables which have been assessed. */
+    private var recall = emptyMap<Syllable, Float>()
+
     /** Kept, since extracting the pairs is slow. Only the masteries are reloaded. */
     private var cachedPairs: List<Pair<LetterSound, LetterSound>>? = null
 
@@ -140,11 +144,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun load() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            val loaded = withContext(loaderDispatcher) {
+            val (loaded, loadedRecall) = withContext(loaderDispatcher) {
                 val pairs = cachedPairs
                     ?: loadLetterSoundPairs(getApplication()).also { cachedPairs = it.ifEmpty { null } }
-                loadMasteredSyllabary(getApplication(), pairs)
+                val mastered = loadMasteredSyllabary(getApplication(), pairs)
+                mastered to loadRecallProbabilities(getApplication(), mastered.syllables)
             }
+            recall = loadedRecall
             stars = store.stars(loaded.syllables)
             syllabary = loaded
         }

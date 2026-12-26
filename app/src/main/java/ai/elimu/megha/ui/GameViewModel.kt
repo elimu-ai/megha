@@ -246,7 +246,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (!question.isRetry) store.record(question.syllable, correct)
         // Only first tries of listening questions and reading checks are assessments
         val isAssessment = question is Step.Listen || (question is Step.Read && question.isCheck)
-        if (isAssessment && !question.isRetry) report(turn, correct)
+        if (isAssessment && !question.isRetry) reportAssessment(turn, correct)
         lesson.answer(question, correct)
         turn.picked = choice
         turn.correct = correct
@@ -274,7 +274,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    private fun report(turn: Turn, correct: Boolean) {
+    private fun reportAssessment(turn: Turn, correct: Boolean) {
         val letterSoundIds = JSONArray(turn.step.syllable.letterSoundIds)
         AssessmentEventUtil.reportLiteracyAssessmentEvent(
             literacySkill = LiteracySkill.SYLLABLE_NAMING,

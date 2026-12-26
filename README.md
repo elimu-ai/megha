@@ -1,15 +1,16 @@
 # Megha (`ai.elimu.megha`)
 
-An offline Android game for learning to read Hindi or English syllables by blending two sounds, e.g. म + आ = मा or a + m = am. Whether the syllables are Hindi or English depends on the letters in the Content Provider. Spoken instructions follow the device locale (English, or Hindi for any other language).
+An offline Android game for learning to read syllables by blending two sounds, e.g. म + ा = मा or a + t = at. The syllables, and their language, come from the Content Provider. Spoken instructions follow the device locale (English, or Hindi for any other language).
 
-- Syllables are built from the letter-sounds in the [Content Provider](https://github.com/elimu-ai/content-provider) which the child has mastered (the two most recent letter identification assessments in [Analytics](https://github.com/elimu-ai/analytics) were correct). One level per consonant, with up to five vowels. English is blended vowel first, using the five short vowels and the consonants which keep their sound at the end of a syllable.
+- Syllables are the pairs of adjacent letter-sounds within the words of the [Content Provider](https://github.com/elimu-ai/content-provider), taught in order of how often they occur (the usage counts of the words, as in [Kukariri](https://github.com/elimu-ai/kukariri)).
+- A pair is taught once the child has mastered both letter-sounds (the two most recent letter identification assessments in [Analytics](https://github.com/elimu-ai/analytics) were correct). Five syllables per level.
 - Each level: blend the two sounds, find the syllable you hear, then read a syllable and pick its sound.
 - An astronaut's mouth follows each sound and syllable.
 - Progress is stored on the device. Each blend is reported to Analytics as a literacy learning event, and first answers to listening questions and reading checks as assessment events.
 
 ## Requirements
 
-The Content Provider and Analytics apps. Until a consonant and two vowels have been mastered, the game stays locked. Syllables without a bundled clip need a Hindi or English text-to-speech voice (install it for offline use).
+The Content Provider and Analytics apps. Until two syllables can be read, the game stays locked. Syllables without a bundled clip need a Hindi or English text-to-speech voice (install it for offline use).
 
 ## Build
 
@@ -27,7 +28,7 @@ It needs the secrets `SIGN_ANDROID_KEY` (the keystore, base64 encoded), `SIGN_AN
 
 ## Regenerating assets
 
-Needs `espeak-ng`, `ffmpeg`, and Python with Pillow, NumPy and OpenCV.
+The text and sound of each bundled clip are listed in `app/src/main/assets/clips.json`. Regenerating needs `espeak-ng`, `ffmpeg`, and Python with Pillow, NumPy and OpenCV.
 
     python3 make_audio.py   # app/src/main/assets/audio/*.ogg
     python3 make_mouth.py   # mouth timings and the mouthless astronaut (run after make_audio.py)

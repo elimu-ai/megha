@@ -12,6 +12,7 @@
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
         <provider android:authorities="${contentProviderApplicationId}.provider.letter_sound_provider" />
+        <provider android:authorities="${contentProviderApplicationId}.provider.word_provider" />
         <provider android:authorities="${analyticsApplicationId}.provider.literacy_assessment_event_provider" />
     </queries>
 

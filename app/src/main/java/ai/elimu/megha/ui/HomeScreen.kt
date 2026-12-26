@@ -1,7 +1,8 @@
 package ai.elimu.megha.ui
 
-import ai.elimu.megha.lesson.Consonant
+import ai.elimu.megha.lesson.Level
 import ai.elimu.megha.lesson.isUnlocked
+import ai.elimu.megha.lesson.starsOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -29,7 +30,7 @@ fun HomeScreen(viewModel: GameViewModel, heroHeight: androidx.compose.ui.unit.Dp
         Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        val levels = viewModel.alphabet?.levels
+        val levels = viewModel.syllabary?.levels
         // Nothing can be blended yet
         if (levels?.isEmpty() == true) {
             RaisedButton(
@@ -51,19 +52,19 @@ fun HomeScreen(viewModel: GameViewModel, heroHeight: androidx.compose.ui.unit.Dp
 }
 
 @Composable
-private fun LevelButton(viewModel: GameViewModel, levels: List<Consonant>, level: Consonant) {
+private fun LevelButton(viewModel: GameViewModel, levels: List<Level>, level: Level) {
     val unlocked = isUnlocked(level, levels, viewModel.stars)
-    val stars = viewModel.stars[level] ?: 0
+    val stars = starsOf(level, viewModel.stars)
     RaisedButton(
         onClick = { viewModel.chooseLevel(level) },
         modifier = Modifier.size(96.dp),
-        description = if (unlocked) "Level ${level.letter}" else "Locked level",
+        description = if (unlocked) "Level ${level.label}" else "Locked level",
         shape = CircleShape,
         fill = SolidColor(planetColors[levels.indexOf(level) % planetColors.size]),
         dimmed = if (unlocked) 1f else 0.45f,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            GameText(if (unlocked) level.letter else "🔒", 40)
+            GameText(if (unlocked) level.label else "🔒", 40)
             GameText(if (stars > 0) "★".repeat(stars) else "☆☆☆", 15)
         }
     }

@@ -4,6 +4,7 @@ import ai.elimu.analytics.utils.EventProviderUtil
 import ai.elimu.content_provider.utils.ContentProviderUtil
 import ai.elimu.megha.lesson.LetterSound
 import ai.elimu.megha.lesson.Syllabary
+import ai.elimu.megha.lesson.Syllable
 import ai.elimu.megha.lesson.Word
 import ai.elimu.megha.lesson.isMastered
 import ai.elimu.megha.lesson.masteredSyllabary

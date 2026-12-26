@@ -179,7 +179,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun introduce(turn: Turn) {
         val syllable = turn.step.syllable
         when (turn.step) {
-            is Step.Blend -> play("p_blend", syllable.consonant.key, syllable.vowel.key)
+            is Step.Blend -> play("p_blend", *syllable.soundKeys.toTypedArray())
             is Step.Listen -> play("p_listen", syllable.id)
             is Step.Read -> play("p_read")
         }
@@ -195,7 +195,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun sayBlend(syllable: Syllable) {
-        play(syllable.consonant.key, syllable.vowel.key, syllable.id)
+        play(*syllable.soundKeys.toTypedArray(), syllable.id)
     }
 
     fun say(syllable: Syllable) {
@@ -226,7 +226,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             delay(300)
             turn.merged = true
             reportLearning(syllable)
-            val audio = play(syllable.consonant.key, syllable.vowel.key, syllable.id, syllable.id)
+            val audio = play(*syllable.soundKeys.toTypedArray(), syllable.id, syllable.id)
             audio.join()
             if (!audio.isCancelled) mood = Mood.HAPPY
         }

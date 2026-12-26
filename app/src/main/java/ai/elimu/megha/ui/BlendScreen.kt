@@ -53,17 +53,17 @@ fun BlendScreen(viewModel: GameViewModel, turn: Turn, heroHeight: Dp) {
             MergedSyllable(syllable.text) { viewModel.sayBlend(syllable) }
         } else {
             // How far each tile has been dragged towards the other
-            var consonantDrag by remember(turn) { mutableFloatStateOf(0f) }
-            var vowelDrag by remember(turn) { mutableFloatStateOf(0f) }
+            var leftDrag by remember(turn) { mutableFloatStateOf(0f) }
+            var rightDrag by remember(turn) { mutableFloatStateOf(0f) }
             var dragging by remember(turn) { mutableStateOf(false) }
             val density = LocalDensity.current
-            fun drag(consonant: Boolean, delta: Float) {
+            fun drag(isLeft: Boolean, delta: Float) {
                 if (turn.merging) return
                 with(density) {
                     val limit = (width - TILE_WIDTH).toPx()
-                    if (consonant) consonantDrag = (consonantDrag + delta).coerceIn(0f, limit)
-                    else vowelDrag = (vowelDrag - delta).coerceIn(0f, limit)
-                    val gap = (width - TILE_WIDTH * 2).toPx() - consonantDrag - vowelDrag
+                    if (isLeft) leftDrag = (leftDrag + delta).coerceIn(0f, limit)
+                    else rightDrag = (rightDrag - delta).coerceIn(0f, limit)
+                    val gap = (width - TILE_WIDTH * 2).toPx() - leftDrag - rightDrag
                     if (gap < 8.dp.toPx()) viewModel.merge(turn)
                 }
             }
@@ -71,38 +71,45 @@ fun BlendScreen(viewModel: GameViewModel, turn: Turn, heroHeight: Dp) {
             fun release() {
                 dragging = false
                 if (!turn.merging) {
-                    consonantDrag = 0f
-                    vowelDrag = 0f
+                    leftDrag = 0f
+                    rightDrag = 0f
                 }
             }
 
             val meeting = width / 2 - TILE_WIDTH / 2
             val spec = if (dragging && !turn.merging) snap<Dp>() else tween(300)
-            val consonantX by animateDpAsState(
-                if (turn.merging) meeting else with(density) { consonantDrag.toDp() }, spec, label = "consonant"
+            val leftX by animateDpAsState(
+                if (turn.merging) meeting else with(density) { leftDrag.toDp() }, spec, label = "left"
             )
-            val vowelX by animateDpAsState(
-                if (turn.merging) meeting else with(density) { vowelDrag.toDp() }, spec, label = "vowel"
+            val rightX by animateDpAsState(
+                if (turn.merging) meeting else with(density) { rightDrag.toDp() }, spec, label = "right"
             )
+
+            // Each tile starts on the side where its sound is read
+            val consonantIsLeft = !syllable.isVowelFirst
+            fun Modifier.side(isLeft: Boolean, scope: BoxScope) = with(scope) {
+                if (isLeft) align(Alignment.TopStart).offset(leftX, 30.dp)
+                else align(Alignment.TopEnd).offset(-rightX, 30.dp)
+            }
 
             Box(Modifier.size(width, 220.dp).align(Alignment.TopCenter)) {
                 GameText("+", 52, Modifier.align(Alignment.TopCenter).padding(top = 62.dp), Cream)
                 SoundTile(
                     letter = syllable.consonant.letter,
                     colors = listOf(Color(0xFFFFD9B8), Color(0xFFF08A5B)),
-                    modifier = Modifier.align(Alignment.TopStart).offset(consonantX, 30.dp),
+                    modifier = Modifier.side(consonantIsLeft, this),
                     onTap = { viewModel.tapSound(turn, isConsonant = true) },
-                    onDrag = { drag(true, it) },
+                    onDrag = { drag(consonantIsLeft, it) },
                     onDragStarted = { dragging = true },
                     onDragStopped = { release() },
                 )
                 SoundTile(
                     letter = syllable.vowel.letter,
-                    hint = "◌" + syllable.vowel.matra,
+                    hint = syllable.vowel.matra.takeIf { it.isNotEmpty() }?.let { "◌$it" },
                     colors = listOf(Color(0xFFD5FBF2), Color(0xFF5FBFAE)),
-                    modifier = Modifier.align(Alignment.TopEnd).offset(-vowelX, 30.dp),
+                    modifier = Modifier.side(!consonantIsLeft, this),
                     onTap = { viewModel.tapSound(turn, isConsonant = false) },
-                    onDrag = { drag(false, it) },
+                    onDrag = { drag(!consonantIsLeft, it) },
                     onDragStarted = { dragging = true },
                     onDragStopped = { release() },
                 )

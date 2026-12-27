@@ -1,6 +1,5 @@
 package ai.elimu.megha.ui
 
-import ai.elimu.megha.lesson.LetterSound
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.keyframes
@@ -29,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -95,8 +93,7 @@ fun BlendScreen(viewModel: GameViewModel, turn: Turn, heroHeight: Dp) {
             Box(Modifier.size(width, 220.dp).align(Alignment.TopCenter)) {
                 GameText("+", 52, Modifier.align(Alignment.TopCenter).padding(top = 62.dp), Cream)
                 SoundTile(
-                    letter = syllable.first.spokenLetters,
-                    hint = vowelSignHint(syllable.first),
+                    letter = syllable.first.letters,
                     colors = listOf(Color(0xFFFFD9B8), Color(0xFFF08A5B)),
                     modifier = Modifier.side(true, this),
                     onTap = { viewModel.tapSound(turn, isFirst = true) },
@@ -105,8 +102,7 @@ fun BlendScreen(viewModel: GameViewModel, turn: Turn, heroHeight: Dp) {
                     onDragStopped = { release() },
                 )
                 SoundTile(
-                    letter = syllable.second.spokenLetters,
-                    hint = vowelSignHint(syllable.second),
+                    letter = syllable.second.letters,
                     colors = listOf(Color(0xFFD5FBF2), Color(0xFF5FBFAE)),
                     modifier = Modifier.side(false, this),
                     onTap = { viewModel.tapSound(turn, isFirst = false) },
@@ -127,10 +123,6 @@ fun BlendScreen(viewModel: GameViewModel, turn: Turn, heroHeight: Dp) {
     ) { Icon(GameIcon.Next, 50.dp) }
 }
 
-/** How the letters are written within a syllable, if that differs from how they are on their own. */
-private fun vowelSignHint(letterSound: LetterSound) =
-    "◌${letterSound.letters}".takeIf { letterSound.letters != letterSound.spokenLetters }
-
 /** A sound with a face, which can be tapped to hear it or dragged to the other one. */
 @Composable
 private fun SoundTile(
@@ -141,7 +133,6 @@ private fun SoundTile(
     onDrag: (Float) -> Unit,
     onDragStarted: () -> Unit,
     onDragStopped: () -> Unit,
-    hint: String? = null,
 ) {
     val dragState = rememberDraggableState(onDrag)
     RaisedButton(
@@ -158,9 +149,6 @@ private fun SoundTile(
         Box(Modifier.size(TILE_WIDTH, TILE_HEIGHT)) {
             Eyes()
             GameText(letter, 68, Modifier.align(Alignment.Center).padding(top = 18.dp))
-            if (hint != null) {
-                GameText(hint, 22, Modifier.align(Alignment.BottomCenter).alpha(0.7f))
-            }
         }
     }
 }

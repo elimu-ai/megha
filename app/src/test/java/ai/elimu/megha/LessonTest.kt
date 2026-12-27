@@ -51,10 +51,10 @@ class LessonTest {
     }
 
     @Test
-    fun dueSyllablesAreBelowTheThresholdAndNotYetAsked() {
-        val (low, atThreshold, alreadyAsked, new) = ma.syllables
-        val recall = mapOf(low to 0.79f, atThreshold to 0.8f, alreadyAsked to 0f)
-        assertEquals(listOf(low), dueSyllables(listOf(low, atThreshold, alreadyAsked, new), recall, setOf(alreadyAsked)))
+    fun dueSyllablesAreBelowTheThreshold() {
+        val (low, atThreshold, new) = ma.syllables
+        val recall = mapOf(low to 0.79f, atThreshold to 0.8f)
+        assertEquals(listOf(low), dueSyllables(listOf(low, atThreshold, new), recall))
     }
 
     @Test

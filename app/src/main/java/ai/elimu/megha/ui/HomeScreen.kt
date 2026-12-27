@@ -53,7 +53,7 @@ fun HomeScreen(viewModel: GameViewModel, heroHeight: androidx.compose.ui.unit.Dp
 
 @Composable
 private fun LevelButton(viewModel: GameViewModel, levels: List<Level>, level: Level) {
-    val unlocked = isUnlocked(level, levels, viewModel.stars)
+    val unlocked = isUnlocked(level, levels, viewModel.recall)
     val stars = starsOf(level, viewModel.stars)
     RaisedButton(
         onClick = { viewModel.chooseLevel(level) },

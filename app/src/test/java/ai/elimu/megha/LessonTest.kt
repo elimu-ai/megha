@@ -6,9 +6,11 @@ import ai.elimu.megha.lesson.Level
 import ai.elimu.megha.lesson.Step
 import ai.elimu.megha.lesson.Syllabary
 import ai.elimu.megha.lesson.Syllable
+import ai.elimu.megha.lesson.currentLevel
 import ai.elimu.megha.lesson.dueSyllables
 import ai.elimu.megha.lesson.isUnlocked
 import ai.elimu.megha.lesson.starsFor
+import ai.elimu.megha.lesson.toPractise
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -51,10 +53,10 @@ class LessonTest {
     }
 
     @Test
-    fun dueSyllablesAreBelowTheThresholdAndNotYetAsked() {
-        val (low, atThreshold, alreadyAsked, new) = ma.syllables
-        val recall = mapOf(low to 0.79f, atThreshold to 0.8f, alreadyAsked to 0f)
-        assertEquals(listOf(low), dueSyllables(listOf(low, atThreshold, alreadyAsked, new), recall, setOf(alreadyAsked)))
+    fun dueSyllablesAreBelowTheThreshold() {
+        val (low, atThreshold, new) = ma.syllables
+        val recall = mapOf(low to 0.79f, atThreshold to 0.8f)
+        assertEquals(listOf(low), dueSyllables(listOf(low, atThreshold, new), recall))
     }
 
     @Test
@@ -90,15 +92,45 @@ class LessonTest {
     }
 
     @Test
-    fun starsAndUnlocking() {
+    fun stars() {
         assertEquals(listOf(1, 2, 3), listOf(3, 4, 5).map { starsFor(it, 5) })
         assertEquals(1, starsFor(1, 2))
+    }
+
+    @Test
+    fun nextLevelOpensOnceAllEarlierSyllablesAreMemorized() {
         val levels = syllabary.levels
-        fun stars(level: Level, count: Int) = level.syllables.associateWith { count }
+        fun recall(level: Level, probability: Float) = level.syllables.associateWith { probability }
         assertTrue(isUnlocked(ma, levels, emptyMap()))
-        assertFalse(isUnlocked(na, levels, stars(ma, 1)))
-        assertTrue(isUnlocked(na, levels, stars(ma, 2)))
-        assertTrue(isUnlocked(na, levels, stars(na, 1)))
+        assertFalse(isUnlocked(na, levels, emptyMap()))
+        assertFalse(isUnlocked(na, levels, recall(ma, 1f) + (ma.syllables.last() to 0.79f)))
+        assertTrue(isUnlocked(na, levels, recall(ma, 0.8f)))
+        assertEquals(na, currentLevel(levels, recall(ma, 1f)))
+    }
+
+    @Test
+    fun levelLocksAgainWhenAnEarlierSyllableIsForgotten() {
+        val levels = syllabary.levels
+        val recall = (ma.syllables + na.syllables).associateWith { 1f }
+        assertTrue(isUnlocked(levels[2], levels, recall))
+        val forgotten = recall + (ma.syllables.first() to 0f)
+        assertFalse(isUnlocked(na, levels, forgotten))
+        assertFalse(isUnlocked(levels[2], levels, forgotten))
+    }
+
+    @Test
+    fun allLevelsAreOpenOnceAllAreMemorized() {
+        val recall = syllabary.syllables.associateWith { 1f }
+        assertEquals(null, currentLevel(syllabary.levels, recall))
+        assertTrue(isUnlocked(syllabary.levels.last(), syllabary.levels, recall))
+    }
+
+    @Test
+    fun onlySyllablesNotYetMemorizedArePractised() {
+        val (forgotten, new) = ma.syllables
+        val recall = ma.syllables.associateWith { 1f } + (forgotten to 0.5f) - new
+        assertEquals(listOf(forgotten, new), toPractise(ma, recall).syllables)
+        assertEquals(ma, toPractise(ma, ma.syllables.associateWith { 1f }))
     }
 
     @Test

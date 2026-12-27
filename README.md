@@ -3,6 +3,7 @@
 An offline Android game for learning to read syllables by blending two sounds, e.g. म + ा = मा or a + t = at. The syllables, and their language, come from the Content Provider. Spoken instructions follow the device locale (English, or Hindi for any other language).
 
 - Syllables are the pairs of adjacent letter-sounds within the words of the [Content Provider](https://github.com/elimu-ai/content-provider), taught in order of how often they occur (the usage counts of the words, as in [Kukariri](https://github.com/elimu-ai/kukariri)).
+- A level opens once every syllable in the levels before it has a recall probability of at least 80%, and locks again when one of them drops below that.
 - A pair is taught once the child has mastered both letter-sounds (the two most recent letter identification assessments in [Analytics](https://github.com/elimu-ai/analytics) were correct). Five syllables per level.
 - Syllables with a recall probability below 80% (calculated from their assessment events) are reviewed before the chosen level is taught, at most five per lesson.
 - Each level: blend the two sounds, find the syllable you hear, then read a syllable and pick its sound.

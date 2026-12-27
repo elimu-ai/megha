@@ -18,7 +18,9 @@ import ai.elimu.megha.lesson.Level
 import ai.elimu.megha.lesson.Step
 import ai.elimu.megha.lesson.Syllabary
 import ai.elimu.megha.lesson.Syllable
+import ai.elimu.megha.lesson.currentLevel
 import ai.elimu.megha.lesson.dueSyllables
+import ai.elimu.megha.lesson.isMemorized
 import ai.elimu.megha.lesson.isUnlocked
 import ai.elimu.megha.lesson.starsFor
 import ai.elimu.model.v2.enums.content.LiteracySkill
@@ -89,7 +91,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val speech = Speech(application)
 
     /** Of the syllables which have been assessed. */
-    private var recall = emptyMap<Syllable, Float>()
+    var recall by mutableStateOf(emptyMap<Syllable, Float>())
+        private set
 
     /** Kept, since extracting the pairs is slow. Only the masteries are reloaded. */
     private var cachedPairs: List<Pair<LetterSound, LetterSound>>? = null
@@ -173,12 +176,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun chooseLevel(level: Level) {
         val syllabary = syllabary ?: return
         val levels = syllabary.levels
-        if (isUnlocked(level, levels, stars)) {
+        if (isUnlocked(level, levels, recall)) {
             lesson = Lesson(level, syllabary, dueSyllables(syllabary.syllables, recall))
             advance()
         } else {
-            // Say the syllable which has to be learned first
-            play(utterance(levels[levels.indexOf(level) - 1].syllables.first()))
+            // Say the syllable which has to be memorized first
+            currentLevel(levels, recall)?.let { current ->
+                play(utterance(current.syllables.first { !isMemorized(it, recall) }))
+            }
         }
     }
 

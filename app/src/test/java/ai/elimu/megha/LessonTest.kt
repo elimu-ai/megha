@@ -10,6 +10,7 @@ import ai.elimu.megha.lesson.currentLevel
 import ai.elimu.megha.lesson.dueSyllables
 import ai.elimu.megha.lesson.isUnlocked
 import ai.elimu.megha.lesson.starsFor
+import ai.elimu.megha.lesson.toPractise
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -122,6 +123,14 @@ class LessonTest {
         val recall = syllabary.syllables.associateWith { 1f }
         assertEquals(null, currentLevel(syllabary.levels, recall))
         assertTrue(isUnlocked(syllabary.levels.last(), syllabary.levels, recall))
+    }
+
+    @Test
+    fun onlySyllablesNotYetMemorizedArePractised() {
+        val (forgotten, new) = ma.syllables
+        val recall = ma.syllables.associateWith { 1f } + (forgotten to 0.5f) - new
+        assertEquals(listOf(forgotten, new), toPractise(ma, recall).syllables)
+        assertEquals(ma, toPractise(ma, ma.syllables.associateWith { 1f }))
     }
 
     @Test

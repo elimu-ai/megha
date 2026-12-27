@@ -19,6 +19,13 @@ fun isUnlocked(level: Level, levels: List<Level>, recall: Map<Syllable, Float>):
 /** A level has as many stars as its weakest syllable. */
 fun starsOf(level: Level, stars: Map<Syllable, Int>) = level.syllables.minOf { stars[it] ?: 0 }
 
+/**
+ * What to practise when a level is played: the syllables which are not memorized, so that no time is
+ * spent on the others. A level which is fully memorized is played again in full.
+ */
+fun toPractise(level: Level, recall: Map<Syllable, Float>) =
+    Level(level.syllables.filterNot { isMemorized(it, recall) }.ifEmpty { level.syllables })
+
 fun starsFor(firstTryCorrect: Int, total: Int) = when {
     firstTryCorrect >= total -> 3
     firstTryCorrect >= total * 0.75 -> 2

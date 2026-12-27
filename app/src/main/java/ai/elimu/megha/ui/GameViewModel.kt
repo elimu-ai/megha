@@ -23,6 +23,7 @@ import ai.elimu.megha.lesson.dueSyllables
 import ai.elimu.megha.lesson.isMemorized
 import ai.elimu.megha.lesson.isUnlocked
 import ai.elimu.megha.lesson.starsFor
+import ai.elimu.megha.lesson.toPractise
 import ai.elimu.model.v2.enums.content.LiteracySkill
 import android.app.Application
 import android.os.Handler
@@ -177,7 +178,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val syllabary = syllabary ?: return
         val levels = syllabary.levels
         if (isUnlocked(level, levels, recall)) {
-            lesson = Lesson(level, syllabary, dueSyllables(syllabary.syllables, recall))
+            val practise = toPractise(level, recall)
+            lesson = Lesson(practise, syllabary, dueSyllables(practise.syllables, recall))
             advance()
         } else {
             // Say the syllable which has to be memorized first

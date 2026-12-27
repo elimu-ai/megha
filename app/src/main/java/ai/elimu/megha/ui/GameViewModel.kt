@@ -267,9 +267,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val question = turn.step as? Step.Question ?: return
         if (turn.correct != null) return
         val correct = choice == question.syllable
-        // Only first tries of listening questions and reading checks are assessments
-        val isAssessment = question is Step.Listen || (question is Step.Read && question.isCheck)
-        if (isAssessment && !question.isRetry) reportAssessment(turn, correct)
+        // Retries are reported too, so that a later correct answer replaces the earlier wrong one
+        reportAssessment(turn, correct)
         lesson.answer(question, correct)
         turn.picked = choice
         turn.correct = correct

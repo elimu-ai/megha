@@ -17,6 +17,8 @@ jobs:
   release:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    outputs:
+      versionName: ${{ steps.version.outputs.name }}
     steps:
       - uses: actions/checkout@v7
 
@@ -97,3 +99,23 @@ jobs:
         run: |
           gh release create "$VERSION_NAME" "ai.elimu.megha-$VERSION_NAME.apk" \
             --verify-tag --title "$VERSION_NAME" --generate-notes
+
+  notify_webapp_api:
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions: {}
+    strategy:
+      # One language failing must not cancel the other
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        language_code: [ eng, hin ]
+    steps:
+      - name: Send HTTP request to `${{ matrix.language_code }}.elimu.ai`
+        uses: fjogeleit/http-request-action@v2
+        with:
+          url: http://${{ matrix.language_code }}.elimu.ai/rest/v2/applications/ai.elimu.megha/application-versions/${{ needs.release.outputs.versionName }}
+          method: PUT
+          data: '{"fileUrl": "https://github.com/elimu-ai/megha/releases/download/${{ needs.release.outputs.versionName }}/ai.elimu.megha-${{ needs.release.outputs.versionName }}.apk"}'
+          customHeaders: '{"Content-Type": "application/json"}'
+          timeout: 60000

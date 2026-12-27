@@ -12,8 +12,8 @@ android {
         applicationId "ai.elimu.megha"
         minSdkVersion 29
         targetSdkVersion 36
-        versionCode 1000017
-        versionName "1.0.17"
+        versionCode 1000018
+        versionName "1.0.18-SNAPSHOT"
     }
 
     compileOptions {
